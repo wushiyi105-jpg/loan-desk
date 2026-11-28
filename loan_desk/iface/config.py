@@ -2,6 +2,7 @@
 
 PRODUCT = {
   "name": "Loan Desk",
+  "scope": "local",
   "slug": "loan-desk",
   "pkg": "loan_desk",
   "cn": "借还台",
