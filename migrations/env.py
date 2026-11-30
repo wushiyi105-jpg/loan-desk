@@ -1,5 +1,4 @@
 from logging.config import fileConfig
-from pathlib import Path
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
@@ -10,8 +9,6 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-DB = Path(__file__).resolve().parents[1] / "data" / "loan-desk.db"
-config.set_main_option("sqlalchemy.url", f"sqlite:///{DB}")
 target_metadata = Base.metadata
 
 

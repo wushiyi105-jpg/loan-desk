@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="三脚架示意图">
+<rect width="320" height="200" fill="#1b2a28"/>
+<path d="M0 40h320M0 160h320" stroke="#365d52" stroke-width="1" opacity=".4"/>
+<rect x="122" y="42" width="76" height="14" rx="4" fill="#a64a1d"/>
+<circle cx="160" cy="42" r="13" fill="#f0ead8"/>
+<path d="M160 55v55M160 110l-48 66M160 110l48 66M160 110l0 66" stroke="#e3d8be" stroke-width="6" stroke-linecap="round"/>
+<circle cx="100" cy="184" r="7" fill="#a64a1d"/><circle cx="160" cy="184" r="7" fill="#a64a1d"/><circle cx="220" cy="184" r="7" fill="#a64a1d"/>
+<path d="M112 166h96" stroke="#8ea79e" stroke-width="2" stroke-dasharray="4 5"/>
+<text x="20" y="30" fill="#e3d8be" font-family="monospace" font-size="11">TRI-1180 / SUPPORT</text>
+<text x="20" y="184" fill="#8ea79e" font-family="monospace" font-size="10">LOAN DESK · DEVICE PLATE</text>
+</svg>

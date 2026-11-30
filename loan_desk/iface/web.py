@@ -1,10 +1,12 @@
-"""FastAPI + Jinja 页面装配。"""
+"""FastAPI + Jinja 页面装配：今日借还台、设备目录、交接和归还核对。"""
 from __future__ import annotations
 
 import csv
 import io
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
+from urllib.parse import quote
 from uuid import uuid4
 
 from fastapi import FastAPI, Form, Request
@@ -12,22 +14,44 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from loan_desk.adapters.db import init_db, store
+from loan_desk.adapters.db import RevisionConflict, init_db, store
 from loan_desk.adapters.model_api import OpenAICompatibleClient
 from loan_desk.app.assistant import generate_draft
-from loan_desk.app.service import execute
-from loan_desk.domain.reconcile import DomainError
+from loan_desk.app.service import apply_action, create_desk, result_for, state_for
+from loan_desk.domain.desk import (
+    DomainError,
+    asset_by_code,
+    build_report,
+    check_availability,
+    export_assets_csv,
+    export_loans_csv,
+    export_markdown,
+    export_queue_csv,
+    seed_state,
+)
 from loan_desk.iface.config import PRODUCT
 from loan_desk.iface.settings_store import SettingsError, SettingsStore
 from loan_desk.ports.model_client import ModelClient, ModelError
 
 ROOT = Path(__file__).resolve().parents[2]
 SETTINGS_PATH = ROOT / "data" / "settings.json"
-SLUG = PRODUCT.get("slug") or PRODUCT.get("repo") or "loan-desk"
-KIND = PRODUCT.get("kind") or SLUG
+SLUG = PRODUCT.get("slug") or "loan-desk"
 settings_store = SettingsStore(SETTINGS_PATH)
 TEMPLATES = Jinja2Templates(directory=str(ROOT / "templates"))
 TEMPLATES.env.globals["p"] = PRODUCT
+
+
+def _local_dt(value: Any) -> str:
+    try:
+        parsed = datetime.fromisoformat(str(value))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone().strftime("%Y-%m-%d %H:%M")
+    except (TypeError, ValueError):
+        return str(value or "")
+
+
+TEMPLATES.env.filters["localdt"] = _local_dt
 
 app = FastAPI(title=PRODUCT["name"])
 app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
@@ -62,67 +86,478 @@ def _save_draft(text: str) -> dict[str, Any]:
     return draft
 
 
-def values(request: Request) -> dict[str, str]:
-    return {name: request.query_params.get(name, "") for name in request.query_params}
+def _load_desk(record_id: str) -> dict[str, Any] | None:
+    record = store.get(record_id)
+    if record is None or record["kind"] != "loan-desk-session":
+        return None
+    return record
+
+
+def _desk_context(record: dict[str, Any], *, error: str = "", notice: str = "", values: dict[str, Any] | None = None) -> dict[str, Any]:
+    state = state_for(record)
+    report = result_for(state)
+    settings = load_settings()
+    return {
+        "rec": record,
+        "state": state,
+        "report": report,
+        "revision": int((record.get("fields") or {}).get("revision", 1)),
+        "settings": settings,
+        "error": error,
+        "notice": notice,
+        "values": values or {},
+        "latest_records": store.list("loan-desk-session", 5),
+    }
+
+
+def _asset_context(record: dict[str, Any], asset_id: str, *, error: str = "", notice: str = "", values: dict[str, Any] | None = None) -> dict[str, Any]:
+    report = result_for(state_for(record))
+    asset = next((item for item in report["assets"] if item["id"] == asset_id), None)
+    if asset is None:
+        raise KeyError(asset_id)
+    reservations = [item for item in report["reservations"] if item["asset_id"] == asset_id]
+    loans = [item for item in report["loans"] if item["asset_id"] == asset_id]
+    now = datetime.fromisoformat(report["as_of"])
+    defaults = {
+        "at": now.strftime("%Y-%m-%dT%H:%M"),
+        "due_at": (now + timedelta(hours=4)).strftime("%Y-%m-%dT%H:%M"),
+        "start": (now + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M"),
+        "end": (now + timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M"),
+    }
+    return {
+        "rec": record, "report": report, "asset": asset, "reservations": reservations, "loans": loans,
+        "revision": int((record.get("fields") or {}).get("revision", 1)),
+        "error": error, "notice": notice, "values": values or {}, "settings": load_settings(),
+        "defaults": defaults,
+    }
+
+
+def _loan_context(record: dict[str, Any], loan_id: str, *, error: str = "", notice: str = "", values: dict[str, Any] | None = None) -> dict[str, Any]:
+    report = result_for(state_for(record))
+    loan = next((item for item in report["loans"] if item["id"] == loan_id), None)
+    if loan is None:
+        raise KeyError(loan_id)
+    asset = next((item for item in report["assets"] if item["id"] == loan["asset_id"]), None)
+    return {
+        "rec": record, "report": report, "loan": loan, "asset": asset,
+        "revision": int((record.get("fields") or {}).get("revision", 1)),
+        "error": error, "notice": notice, "values": values or {}, "settings": load_settings(),
+    }
+
+
+def _not_found(request: Request, message: str = "页面或记录不存在"):
+    return TEMPLATES.TemplateResponse(request, "not_found.html", {"message": message}, status_code=404)
+
+
+def _render_templates(request: Request, name: str, context: dict[str, Any], status_code: int = 200):
+    return TEMPLATES.TemplateResponse(request, name, context, status_code=status_code)
+
+
+def _mutation_error(request: Request, record_id: str, render: Callable[[dict[str, Any], str, int, dict[str, Any]], Any],
+                    exc: Exception, values: dict[str, Any]) -> Any:
+    fresh = _load_desk(record_id)
+    if fresh is None:
+        return _not_found(request)
+    message = str(exc) if isinstance(exc, ValueError) else "保存失败，请刷新后重试。"
+    return render(fresh, message, 400, values)
+
+
+def _mutate(request: Request, record_id: str, action: str, values: dict[str, Any],
+            render: Callable[[dict[str, Any], str, int, dict[str, Any]], Any]) -> Any:
+    record = _load_desk(record_id)
+    if record is None:
+        return _not_found(request)
+    expected_raw = values.get("base_revision", "")
+    try:
+        expected = int(expected_raw) if str(expected_raw).strip() else None
+    except ValueError:
+        message = "页面版本号不是整数，请刷新后重试。"
+        return render(record, message, 400, values)
+    actor = str(values.pop("actor", "") or "").strip() or load_settings().get("display_name", "本机管理员")
+
+    def transform(state: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any], str]:
+        new_state = apply_action(state, action, values, actor)
+        result = build_report(new_state)
+        return new_state, result, result["status"]
+
+    try:
+        store.mutate(record_id, transform, expected_revision=expected)
+    except RevisionConflict as exc:
+        fresh = _load_desk(record_id)
+        if fresh is None:
+            return _not_found(request)
+        message = f"页面已更新（{exc.current}），请刷新后再提交。"
+        return render(fresh, message, 409, values)
+    except Exception as exc:
+        return _mutation_error(request, record_id, render, exc, values)
+    return None
 
 
 @app.get("/", response_class=HTMLResponse)
 def landing(request: Request):
-    sample = execute(PRODUCT["sample"])["result"]
-    return TEMPLATES.TemplateResponse(request, "landing.html", {"sample": sample})
+    sample = build_report(seed_state("2026-11-30"))
+    return _render_templates(request, "landing.html", {"sample": sample})
 
 
 @app.get("/app", response_class=HTMLResponse)
 def workbench(request: Request):
+    records = store.list("loan-desk-session", 6)
+    sample = build_report(seed_state("2026-11-30"))
+    return _render_templates(request, "workbench.html", {
+        "records": records, "sample": sample, "today": date.today().isoformat(),
+        "error": "", "notice": request.query_params.get("notice", ""),
+    })
+
+
+@app.post("/app/desks/sample")
+async def create_sample(request: Request, desk_date: str = Form("")):
+    try:
+        data = create_desk("sample", desk_date)
+    except DomainError as exc:
+        sample = build_report(seed_state("2026-11-30"))
+        return _render_templates(request, "workbench.html", {
+            "records": store.list("loan-desk-session", 6), "sample": sample,
+            "today": date.today().isoformat(), "error": str(exc), "notice": "",
+        }, status_code=400)
+    store.save("loan-desk-session", data["status"], data["fields"], data["result"], data["id"])
+    return RedirectResponse(f"/app/desks/{data['id']}", status_code=303)
+
+
+@app.post("/app/desks/blank")
+async def create_blank(request: Request, desk_date: str = Form("")):
+    try:
+        data = create_desk("blank", desk_date)
+    except DomainError as exc:
+        sample = build_report(seed_state("2026-11-30"))
+        return _render_templates(request, "workbench.html", {
+            "records": store.list("loan-desk-session", 6), "sample": sample,
+            "today": date.today().isoformat(), "error": str(exc), "notice": "",
+        }, status_code=400)
+    store.save("loan-desk-session", data["status"], data["fields"], data["result"], data["id"])
+    return RedirectResponse(f"/app/desks/{data['id']}", status_code=303)
+
+
+@app.get("/app/desks/{record_id}", response_class=HTMLResponse)
+def desk_detail(request: Request, record_id: str):
+    record = _load_desk(record_id)
+    if record is None:
+        return _not_found(request)
+    return _render_templates(request, "desk.html", _desk_context(record, notice=request.query_params.get("notice", "")))
+
+
+@app.get("/app/desks/{record_id}/my", response_class=HTMLResponse)
+def my_loans(request: Request, record_id: str):
+    record = _load_desk(record_id)
+    if record is None:
+        return _not_found(request)
+    report = result_for(state_for(record))
+    who = request.query_params.get("who", "").strip() or load_settings().get("display_name", "")
+    loans = [loan for loan in report["loans"] if loan["who"] == who]
+    return _render_templates(request, "my.html", {
+        "rec": record, "report": report, "who": who, "loans": loans,
+        "revision": int((record.get("fields") or {}).get("revision", 1)),
+        "settings": load_settings(), "notice": request.query_params.get("notice", ""), "error": "",
+    })
+
+
+@app.get("/app/desks/{record_id}/assets", response_class=HTMLResponse)
+def asset_directory(request: Request, record_id: str):
+    record = _load_desk(record_id)
+    if record is None:
+        return _not_found(request)
+    state = state_for(record)
+    report = result_for(state)
+    q = request.query_params.get("q", "").strip()
+    status = request.query_params.get("status", "").strip()
+    slot_start = request.query_params.get("slot_start", "").strip()
+    slot_end = request.query_params.get("slot_end", "").strip()
+    assets = report["assets"]
+    if q:
+        needle = q.casefold()
+        assets = [asset for asset in assets if needle in " ".join([
+            asset["code"], asset["name"], asset["serial"], asset["category"], asset["location"]
+        ]).casefold()]
+    if status:
+        assets = [asset for asset in assets if asset["status"] == status]
+    availability = []
+    slot_error = ""
+    if slot_start or slot_end:
+        try:
+            availability = check_availability(state, slot_start, slot_end)
+        except DomainError as exc:
+            slot_error = str(exc)
+    values = {key: request.query_params.get(key, "") for key in ("q", "status", "slot_start", "slot_end")}
     draft = None
-    vals = {}
     draft_id = request.query_params.get("draft")
     if draft_id:
         rec = store.get(draft_id)
         if rec and rec["kind"] == "assistant-draft":
             draft = rec
-            vals = rec["fields"]
-    return TEMPLATES.TemplateResponse(request, "index.html", {
-        "values": vals, "records": store.list("loan-desk", 6), "draft": draft, "error": None,
+            values.update(rec["fields"])
+    now = datetime.fromisoformat(report["as_of"])
+    defaults = {
+        "start": (now + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M"),
+        "end": (now + timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M"),
+    }
+    return _render_templates(request, "assets.html", {
+        "rec": record, "report": report, "assets": assets, "values": values, "draft": draft,
+        "availability": availability, "slot_error": slot_error,
+        "slot_start": slot_start, "slot_end": slot_end, "defaults": defaults,
+        "revision": int((record.get("fields") or {}).get("revision", 1)),
+        "error": request.query_params.get("error", ""), "notice": request.query_params.get("notice", ""),
     })
 
 
-@app.post("/app/run")
-async def run_product(request: Request):
+@app.post("/app/desks/{record_id}/assets")
+async def add_asset_route(request: Request, record_id: str):
     form = await request.form()
-    fields = {}
-    for item in PRODUCT["fields"]:
-        name = item["name"]
-        if item.get("type") == "file":
-            upload = form.get(name)
-            if upload and getattr(upload, "filename", ""):
-                fields[name] = {"filename": upload.filename, "size": 0}
-            else:
-                fields[name] = ""
-        else:
-            fields[name] = str(form.get(name, ""))
+    values = {key: str(value) for key, value in form.items()}
+
+    def render(record: dict[str, Any], error: str, status_code: int, submitted: dict[str, Any]):
+        report = result_for(state_for(record))
+        now = datetime.fromisoformat(report["as_of"])
+        return _render_templates(request, "assets.html", {
+            "rec": record, "report": report, "assets": report["assets"], "values": submitted, "draft": None,
+            "availability": [], "slot_error": "", "slot_start": "", "slot_end": "",
+            "defaults": {"start": (now + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M"),
+                         "end": (now + timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M")},
+            "revision": int((record.get("fields") or {}).get("revision", 1)), "error": error, "notice": "",
+        }, status_code=status_code)
+
+    result = _mutate(request, record_id, "asset", values, render)
+    if result is not None:
+        return result
+    return RedirectResponse(f"/app/desks/{record_id}/assets?notice={quote('设备档案已加入')}", status_code=303)
+
+
+@app.post("/app/desks/{record_id}/reservations")
+async def create_reservation_route(request: Request, record_id: str):
+    form = await request.form()
+    values = {key: str(value) for key, value in form.items()}
+
+    def render(record: dict[str, Any], error: str, status_code: int, submitted: dict[str, Any]):
+        report = result_for(state_for(record))
+        now = datetime.fromisoformat(report["as_of"])
+        return _render_templates(request, "assets.html", {
+            "rec": record, "report": report, "assets": report["assets"], "values": submitted, "draft": None,
+            "availability": [], "slot_error": "", "slot_start": "", "slot_end": "",
+            "defaults": {"start": (now + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M"),
+                         "end": (now + timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M")},
+            "revision": int((record.get("fields") or {}).get("revision", 1)), "error": error, "notice": "",
+        }, status_code=status_code)
+
+    result = _mutate(request, record_id, "reserve", values, render)
+    if result is not None:
+        return result
+    return RedirectResponse(f"/app/desks/{record_id}/assets?notice={quote('预约已登记')}", status_code=303)
+
+
+@app.get("/app/desks/{record_id}/assets/{asset_id}", response_class=HTMLResponse)
+def asset_detail(request: Request, record_id: str, asset_id: str):
+    record = _load_desk(record_id)
+    if record is None:
+        return _not_found(request)
     try:
-        data = execute(fields)
-        store.save("loan-desk", data["status"], data["fields"], data["result"], data["id"])
-    except DomainError as exc:
-        return TEMPLATES.TemplateResponse(request, "index.html", {
-            "values": fields, "records": store.list("loan-desk", 6), "draft": None, "error": str(exc),
-        }, status_code=400)
-    return RedirectResponse(f"/app/records/{data['id']}", status_code=303)
+        context = _asset_context(record, asset_id, notice=request.query_params.get("notice", ""))
+    except KeyError:
+        return _not_found(request, "设备不存在")
+    return _render_templates(request, "asset.html", context)
+
+
+@app.post("/app/desks/{record_id}/assets/{asset_id}/reserve")
+async def reserve_asset(request: Request, record_id: str, asset_id: str):
+    form = await request.form()
+    values = {key: str(value) for key, value in form.items()}
+    values.setdefault("asset_code", asset_id)
+
+    def render(record: dict[str, Any], error: str, status_code: int, submitted: dict[str, Any]):
+        try:
+            context = _asset_context(record, asset_id, error=error, values=submitted)
+        except KeyError:
+            return _not_found(request)
+        return _render_templates(request, "asset.html", context, status_code=status_code)
+
+    result = _mutate(request, record_id, "reserve", values, render)
+    if result is not None:
+        return result
+    return RedirectResponse(f"/app/desks/{record_id}/assets/{asset_id}?notice={quote('预约已登记')}", status_code=303)
+
+
+@app.post("/app/desks/{record_id}/reservations/{reservation_id}/cancel")
+async def cancel_reservation_route(request: Request, record_id: str, reservation_id: str):
+    form = await request.form()
+    values = {key: str(value) for key, value in form.items()}
+    values["reservation_id"] = reservation_id
+
+    def render(record: dict[str, Any], error: str, status_code: int, submitted: dict[str, Any]):
+        return _render_templates(request, "desk.html", _desk_context(record, error=error, values=submitted), status_code=status_code)
+
+    result = _mutate(request, record_id, "cancel", values, render)
+    if result is not None:
+        return result
+    return RedirectResponse(f"/app/desks/{record_id}?notice={quote('预约已取消')}", status_code=303)
+
+
+@app.post("/app/desks/{record_id}/assets/{asset_id}/checkout")
+async def checkout_asset(request: Request, record_id: str, asset_id: str):
+    form = await request.form()
+    values = {key: str(value) for key, value in form.items()}
+    values.setdefault("asset_code", asset_id)
+
+    def render(record: dict[str, Any], error: str, status_code: int, submitted: dict[str, Any]):
+        try:
+            context = _asset_context(record, asset_id, error=error, values=submitted)
+        except KeyError:
+            return _not_found(request)
+        return _render_templates(request, "asset.html", context, status_code=status_code)
+
+    result = _mutate(request, record_id, "checkout", values, render)
+    if result is not None:
+        return result
+    record = _load_desk(record_id)
+    if record is None:
+        return _not_found(request)
+    report = result_for(state_for(record))
+    active = next((loan for loan in report["loans"] if loan["asset_id"] == asset_id and loan["status"] in {"out", "pending"}), None)
+    if active:
+        return RedirectResponse(f"/app/desks/{record_id}/loans/{active['id']}?notice={quote('交接已签收')}", status_code=303)
+    return RedirectResponse(f"/app/desks/{record_id}/assets/{asset_id}", status_code=303)
+
+
+@app.get("/app/desks/{record_id}/loans/{loan_id}", response_class=HTMLResponse)
+def loan_detail(request: Request, record_id: str, loan_id: str):
+    record = _load_desk(record_id)
+    if record is None:
+        return _not_found(request)
+    try:
+        context = _loan_context(record, loan_id, notice=request.query_params.get("notice", ""))
+    except KeyError:
+        return _not_found(request, "借出记录不存在")
+    return _render_templates(request, "loan.html", context)
+
+
+@app.post("/app/desks/{record_id}/loans/{loan_id}/return")
+async def return_route(request: Request, record_id: str, loan_id: str):
+    form = await request.form()
+    values = {key: str(value) for key, value in form.items()}
+    values["loan_id"] = loan_id
+
+    def render(record: dict[str, Any], error: str, status_code: int, submitted: dict[str, Any]):
+        try:
+            context = _loan_context(record, loan_id, error=error, values=submitted)
+        except KeyError:
+            return _not_found(request)
+        return _render_templates(request, "loan.html", context, status_code=status_code)
+
+    result = _mutate(request, record_id, "return", values, render)
+    if result is not None:
+        return result
+    notice = "归还已登记，缺件待核对" if _loan_status(record_id, loan_id) == "pending" else "归还完成，配件齐套"
+    return RedirectResponse(f"/app/desks/{record_id}/loans/{loan_id}?notice={quote(notice)}", status_code=303)
+
+
+@app.post("/app/desks/{record_id}/loans/{loan_id}/resolve")
+async def resolve_route(request: Request, record_id: str, loan_id: str):
+    form = await request.form()
+    values = {key: str(value) for key, value in form.items()}
+    values["loan_id"] = loan_id
+
+    def render(record: dict[str, Any], error: str, status_code: int, submitted: dict[str, Any]):
+        try:
+            context = _loan_context(record, loan_id, error=error, values=submitted)
+        except KeyError:
+            return _not_found(request)
+        return _render_templates(request, "loan.html", context, status_code=status_code)
+
+    result = _mutate(request, record_id, "resolve", values, render)
+    if result is not None:
+        return result
+    return RedirectResponse(f"/app/desks/{record_id}/loans/{loan_id}?notice={quote('缺件核对已记录')}", status_code=303)
+
+
+def _loan_status(record_id: str, loan_id: str) -> str:
+    record = _load_desk(record_id)
+    if record is None:
+        return ""
+    loan = next((item for item in result_for(state_for(record))["loans"] if item["id"] == loan_id), None)
+    return loan["status"] if loan else ""
+
+
+@app.get("/app/desks/{record_id}/receipt", response_class=HTMLResponse)
+def receipt(request: Request, record_id: str):
+    record = _load_desk(record_id)
+    if record is None:
+        return _not_found(request)
+    context = _desk_context(record)
+    context["print_mode"] = True
+    return _render_templates(request, "receipt.html", context)
+
+
+@app.get("/app/desks/{record_id}/history", response_class=HTMLResponse)
+def history(request: Request, record_id: str):
+    record = _load_desk(record_id)
+    if record is None:
+        return _not_found(request)
+    context = _desk_context(record)
+    context["history"] = context["report"]["history"]
+    return _render_templates(request, "history.html", context)
+
+
+@app.get("/app/desks/{record_id}/receipt.csv", response_class=PlainTextResponse)
+def receipt_csv(record_id: str):
+    record = _load_desk(record_id)
+    if record is None:
+        return PlainTextResponse("记录不存在", status_code=404)
+    state = state_for(record)
+    return PlainTextResponse(export_loans_csv(state), media_type="text/csv; charset=utf-8",
+                             headers={"Content-Disposition": f'attachment; filename="loan-desk-{record_id}.csv"'})
+
+
+@app.get("/app/desks/{record_id}/receipt.md", response_class=PlainTextResponse)
+def receipt_md(record_id: str):
+    record = _load_desk(record_id)
+    if record is None:
+        return PlainTextResponse("记录不存在", status_code=404)
+    return PlainTextResponse(export_markdown(state_for(record)), media_type="text/markdown; charset=utf-8",
+                             headers={"Content-Disposition": f'attachment; filename="loan-desk-{record_id}.md"'})
+
+
+@app.get("/app/desks/{record_id}/queue.csv", response_class=PlainTextResponse)
+def queue_csv(record_id: str):
+    record = _load_desk(record_id)
+    if record is None:
+        return PlainTextResponse("记录不存在", status_code=404)
+    return PlainTextResponse(export_queue_csv(state_for(record)), media_type="text/csv; charset=utf-8",
+                             headers={"Content-Disposition": f'attachment; filename="loan-desk-{record_id}-queue.csv"'})
+
+
+@app.get("/app/desks/{record_id}/assets.csv", response_class=PlainTextResponse)
+def assets_csv(record_id: str):
+    record = _load_desk(record_id)
+    if record is None:
+        return PlainTextResponse("记录不存在", status_code=404)
+    return PlainTextResponse(export_assets_csv(state_for(record)), media_type="text/csv; charset=utf-8",
+                             headers={"Content-Disposition": f'attachment; filename="loan-desk-{record_id}-assets.csv"'})
+
+
+@app.get("/app/desks/{record_id}/scan")
+def scan_asset(request: Request, record_id: str, code: str = ""):
+    record = _load_desk(record_id)
+    if record is None:
+        return _not_found(request)
+    if not code.strip():
+        return RedirectResponse(f"/app/desks/{record_id}/assets?error={quote('请输入设备编号或扫码内容')}", status_code=303)
+    asset = asset_by_code(state_for(record), code)
+    if asset is None:
+        return RedirectResponse(f"/app/desks/{record_id}/assets?error={quote('没有找到这台设备')}&q={quote(code)}", status_code=303)
+    return RedirectResponse(f"/app/desks/{record_id}/assets/{asset['id']}?notice={quote('已定位设备')}", status_code=303)
 
 
 @app.get("/app/records", response_class=HTMLResponse)
 def record_list(request: Request):
-    return TEMPLATES.TemplateResponse(request, "list.html", {"records": store.list("loan-desk", 40)})
-
-
-@app.get("/app/records/{record_id}.md", response_class=PlainTextResponse)
-def export_md(record_id: str):
-    rec = store.get(record_id)
-    if rec is None:
-        return PlainTextResponse("记录不存在", status_code=404)
-    return PlainTextResponse(_markdown(rec), media_type="text/markdown; charset=utf-8",
-                             headers={"Content-Disposition": f'attachment; filename="{record_id}.md"'})
+    sessions = store.list("loan-desk-session", 40)
+    legacy = store.list("loan-desk", 12)
+    return _render_templates(request, "records.html", {"sessions": sessions, "legacy": legacy})
 
 
 @app.get("/app/records/{record_id}.csv", response_class=PlainTextResponse)
@@ -142,69 +577,86 @@ def export_csv(record_id: str):
                              headers={"Content-Disposition": f'attachment; filename="{record_id}.csv"'})
 
 
-@app.get("/app/records/{record_id}", response_class=HTMLResponse)
-def record_detail(request: Request, record_id: str):
+@app.get("/app/records/{record_id}.md", response_class=PlainTextResponse)
+def export_md(record_id: str):
     rec = store.get(record_id)
     if rec is None:
         return PlainTextResponse("记录不存在", status_code=404)
-    return TEMPLATES.TemplateResponse(request, "record.html", {"rec": rec})
-
-
-def _markdown(rec: dict[str, Any]) -> str:
-    lines = [f"# {rec['result']['title']}", "", rec["result"]["summary"], ""]
-    for m in rec["result"].get("metrics", []):
-        lines.append(f"- **{m['label']}**：{m['value']}")
+    lines = [f"# {rec['result']['title']}", "", rec["result"].get("summary", ""), ""]
     for section in rec["result"].get("sections", []):
-        lines += ["", f"## {section['heading']}"]
+        lines += [f"## {section['heading']}", ""]
         if section.get("type") == "table":
             lines.append("| " + " | ".join(section["columns"]) + " |")
             lines.append("| " + " | ".join("---" for _ in section["columns"]) + " |")
             for row in section["rows"]:
-                lines.append("| " + " | ".join(str(v) for v in row) + " |")
+                lines.append("| " + " | ".join(str(value) for value in row) + " |")
         elif section.get("type") == "list":
             for item in section.get("items", []):
                 lines.append(f"- {item}")
-        else:
-            lines.append(section.get("text", ""))
-    return "\n".join(lines) + "\n"
+    return PlainTextResponse("\n".join(lines) + "\n", media_type="text/markdown; charset=utf-8",
+                             headers={"Content-Disposition": f'attachment; filename="{record_id}.md"'})
+
+
+@app.get("/app/records/{record_id}", response_class=HTMLResponse)
+def record_detail(request: Request, record_id: str):
+    record = store.get(record_id)
+    if record is None:
+        return _not_found(request)
+    if record["kind"] == "loan-desk-session":
+        return RedirectResponse(f"/app/desks/{record_id}", status_code=303)
+    return _render_templates(request, "record.html", {"rec": record})
 
 
 @app.get("/app/assistant")
 def assistant_page(request: Request):
-    return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "text": "", "proposal": None, "draft_id": "", "error": ""})
+    latest = store.list("loan-desk-session", 1)
+    return _render_templates(request, "assistant.html", {
+        "p": PRODUCT, "ai": settings_store.ai_view(), "text": "", "proposal": None, "draft_id": "",
+        "error": "", "latest": latest[0] if latest else None,
+    })
 
 
 @app.post("/app/assistant")
 def assistant_run(request: Request, text: str = Form("")):
     ai = settings_store.ai_view()
+    latest = store.list("loan-desk-session", 1)
     try:
         draft = _save_draft(text)
     except SettingsError as exc:
-        return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": ai, "text": text, "proposal": None, "draft_id": "", "error": str(exc)})
+        return _render_templates(request, "assistant.html", {
+            "p": PRODUCT, "ai": ai, "text": text, "proposal": None, "draft_id": "", "error": str(exc),
+            "latest": latest[0] if latest else None,
+        })
     except ModelError as exc:
-        return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": ai, "text": text, "proposal": None, "draft_id": "", "error": exc.message})
-    return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": ai, "text": text, "proposal": draft, "draft_id": draft["draft_id"], "error": ""})
+        return _render_templates(request, "assistant.html", {
+            "p": PRODUCT, "ai": ai, "text": text, "proposal": None, "draft_id": "", "error": exc.message,
+            "latest": latest[0] if latest else None,
+        })
+    return _render_templates(request, "assistant.html", {
+        "p": PRODUCT, "ai": ai, "text": text, "proposal": draft, "draft_id": draft["draft_id"], "error": "",
+        "latest": latest[0] if latest else None,
+    })
 
 
 @app.get("/app/me", response_class=HTMLResponse)
 def me(request: Request):
-    return TEMPLATES.TemplateResponse(request, "me.html", {"settings": load_settings()})
+    return _render_templates(request, "me.html", {"settings": load_settings()})
 
 
 @app.get("/app/settings")
 def settings_page(request: Request):
-    return TEMPLATES.TemplateResponse(request, "settings.html", {"p": PRODUCT, "settings": load_settings(), "ai": settings_store.ai_view()})
+    return _render_templates(request, "settings.html", {"p": PRODUCT, "settings": load_settings(), "ai": settings_store.ai_view()})
 
 
 @app.post("/app/settings")
-def save_profile(display_name: str = Form("本机用户"), unit: str = Form("件")):
+def save_profile(display_name: str = Form("林师傅"), unit: str = Form("件")):
     save_settings(display_name, unit)
     return RedirectResponse("/app/settings", status_code=303)
 
 
 @app.get("/app/settings/ai")
 def ai_settings_page(request: Request, saved: int = 0):
-    return TEMPLATES.TemplateResponse(request, "settings_ai.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "error": "", "saved": bool(saved)})
+    return _render_templates(request, "settings_ai.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "error": "", "saved": bool(saved)})
 
 
 @app.post("/app/settings/ai")
@@ -217,13 +669,13 @@ def save_ai(base_url: str = Form(""), model: str = Form(""), api_key: str = Form
 def test_ai(request: Request):
     config = settings_store.ai_config()
     if config is None:
-        return TEMPLATES.TemplateResponse(request, "settings_ai.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "error": "先保存 Base URL、模型名和 Key，再测试", "saved": False})
+        return _render_templates(request, "settings_ai.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "error": "先保存 Base URL、模型名和 Key，再测试", "saved": False})
     try:
         build_model_client(config).test_connection()
     except (ModelError, SettingsError) as exc:
         message = exc.message if isinstance(exc, ModelError) else str(exc)
         settings_store.mark_test(False, message)
-        return TEMPLATES.TemplateResponse(request, "settings_ai.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "error": message, "saved": False})
+        return _render_templates(request, "settings_ai.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "error": message, "saved": False})
     settings_store.mark_test(True)
     return RedirectResponse("/app/settings/ai?saved=1", status_code=303)
 
@@ -236,4 +688,4 @@ def delete_ai_key():
 
 @app.get("/help", response_class=HTMLResponse)
 def help_page(request: Request):
-    return TEMPLATES.TemplateResponse(request, "help.html", {})
+    return _render_templates(request, "help.html", {"p": PRODUCT, "settings": load_settings()})

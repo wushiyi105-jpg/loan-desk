@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}{{ loan.id }} · {{ loan.asset_name }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <a class="backlink" href="/app/desks/{{ rec.id }}">← 今日借还台</a>
+  {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+  {% if notice %}<div class="alert ok">{{ notice }}</div>{% endif %}
+  <section class="session-hero loan-hero">
+    <div>
+      <span class="rule">{{ report.site }} · {{ loan.id }}</span>
+      <h1>{{ loan.asset_name }} <small class="mono">{{ loan.asset_code }}</small></h1>
+      <p class="deck">{{ loan.who }} · {{ loan.purpose or '未写用途' }} · {{ loan.status_label }}{% if loan.overdue %} · 已逾期{% endif %}</p>
+      <div class="hero-facts"><span class="status-badge {{ loan.tone }}">{{ loan.status_label }}</span><span>借出 {{ loan.checked_out_label }}</span><span>应还 {{ loan.due_label }}</span><span>归还 {{ loan.returned_label }}</span></div>
+    </div>
+    <div class="session-actions"><a class="btn ghost" href="/app/desks/{{ rec.id }}/assets/{{ loan.asset_id }}">设备详情</a><a class="btn ghost" href="/app/desks/{{ rec.id }}/receipt">今日借还单</a></div>
+  </section>
+
+  <div class="loan-facts">
+    <div><span>借用人</span><b>{{ loan.who }}</b></div>
+    <div><span>联系方式</span><b>{{ loan.contact or '—' }}</b></div>
+    <div><span>配件</span><b>{{ loan.kit_returned }}/{{ loan.kit_total }} 件</b></div>
+    <div><span>缺件</span><b class="{{ 'bad' if loan.missing_count else '' }}">{{ loan.missing_count }} 件</b></div>
+  </div>
+
+  <div class="workspace detail-workspace">
+    <section class="pad">
+      <div class="section-head"><div><span class="eyebrow">交接清单</span><h2>配件点清结果</h2></div><span class="revision">按借出时冻结的清单核对</span></div>
+      <div class="mini-table"><table>
+        <thead><tr><th>配件</th><th>应还</th><th>已还</th><th>差</th><th>结果</th></tr></thead>
+        <tbody>{% for item in loan.kit %}<tr><td>{{ item.name }}</td><td>{{ item.qty }}</td><td>{{ item.returned_qty }}</td><td class="{{ 'bad' if item.returned_qty < item.qty else '' }}">{{ item.qty - item.returned_qty }}</td><td>{% if item.returned_qty == item.qty %}<span class="pill ok">齐套</span>{% else %}<span class="pill bad">缺件</span>{% endif %}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% if loan.note %}<p class="note-block"><b>交接备注</b>{{ loan.note }}</p>{% endif %}
+
+      {% if loan.can_return %}
+      <section class="action-panel">
+        <div class="section-head"><div><span class="eyebrow">归还动作</span><h2>逐项点数后登记</h2></div><span class="revision">数量不足会进入待核对</span></div>
+        <form class="return-form" method="post" action="/app/desks/{{ rec.id }}/loans/{{ loan.id }}/return">
+          <input type="hidden" name="base_revision" value="{{ revision }}">
+          <div class="return-grid">
+            {% for item in loan.kit %}
+            <label><b>{{ item.name }}</b><span>应还 {{ item.qty }}</span><input type="number" min="0" max="{{ item.qty }}" name="item_{{ loop.index0 }}" value="{{ values.get('item_' ~ loop.index0, item.qty) }}" required></label>
+            {% endfor %}
+          </div>
+          <label>归还备注<textarea name="note" rows="2" placeholder="缺件位置、现场情况或需人工确认项">{{ values.get('note', '') }}</textarea></label>
+          <div class="actionline"><button class="btn" type="submit">登记归还</button></div>
+        </form>
+      </section>
+      {% elif loan.can_resolve %}
+      <section class="action-panel resolve-panel">
+        <div class="section-head"><div><span class="eyebrow">待核对</span><h2>缺件怎么处理？</h2></div><span class="pill bad">{{ loan.missing|map(attribute='name')|join('、') }}</span></div>
+        <p class="muted">归还已经发生，但配件数量不足。必须选择找回或确认遗失，才能关闭这笔记录。</p>
+        <form class="entry-form" method="post" action="/app/desks/{{ rec.id }}/loans/{{ loan.id }}/resolve">
+          <input type="hidden" name="base_revision" value="{{ revision }}">
+          <label>核对结论<select name="decision"><option value="found">已找回并补齐</option><option value="lost">确认遗失，登记处理</option></select></label>
+          <label>备注<textarea name="note" rows="2" placeholder="找回位置、赔付或后续处理">{{ values.get('note', '') }}</textarea></label>
+          <div class="actionline"><button class="btn" type="submit">记录核对结论</button></div>
+        </form>
+      </section>
+      {% elif loan.status == 'returned' %}
+      <div class="empty-banner"><b>归还已关闭</b><span>配件记录和缺件结论已保留，后续从借用历史回访。</span></div>
+      {% endif %}
+    </section>
+
+    <aside class="side">
+      <span class="eyebrow">检查记录</span>
+      {% for check in loan.checks %}
+      <div class="check-row {{ 'bad' if check.result == 'missing' else 'ok' }}">
+        <b>{{ '交接签收' if check.phase == 'out' else ('归还核对' if check.phase == 'return' else '缺件复核') }}</b>
+        <span>{{ check.at|localdt }} · {{ check.by }}</span>
+        <em>{{ '齐套' if check.result == 'pass' else '缺件' }}</em>
+        {% if check.note %}<small>{{ check.note }}</small>{% endif %}
+      </div>
+      {% endfor %}
+      <div class="side-block">
+        <span class="eyebrow">状态口径</span>
+        <p class="fine">借出会生成交接签收；归还只在数量不足时保留待核对，不把缺件直接写成完成。核对后仍保留原缺件记录。</p>
+      </div>
+    </aside>
+  </div>
+</main>
+{% endblock %}

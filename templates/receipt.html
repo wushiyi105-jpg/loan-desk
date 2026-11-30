@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}设备借还单 · {{ report.site }}{% endblock %}
+{% block body %}
+<main class="shell receipt-shell">
+  <div class="screen-actions no-print"><a class="backlink" href="/app/desks/{{ rec.id }}">← 今日借还台</a><a class="btn ghost" href="/app/desks/{{ rec.id }}/receipt.csv">导出 CSV</a><a class="btn ghost" href="/app/desks/{{ rec.id }}/receipt.md">导出 Markdown</a><button class="btn" type="button" onclick="window.print()">打印 / 存 PDF</button></div>
+  <p class="fine no-print">手机预览只保留编号、设备、状态和借用人；借出时间、应还时间和配件核对见打印/PDF 完整版。</p>
+  <article class="print-sheet">
+    <header class="print-head">
+      <div><span class="eyebrow">设备借还交接单</span><h1>{{ report.site }}</h1><p>{{ report.desk_date }} · 打印时间 {{ report.as_of_label }}</p></div>
+      <div class="print-summary"><b>Loan Desk</b><span>台单 {{ rec.id }}</span><span>revision {{ revision }}</span></div>
+    </header>
+    <div class="print-metrics">
+      <span><b>{{ report.asset_count }}</b> 台设备</span>
+      <span><b>{{ report.handover|length }}</b> 待交接</span>
+      <span><b>{{ report.active|length }}</b> 在处理</span>
+      <span><b>{{ report.conflicts|length }}</b> 预约冲突</span>
+      <span><b>{{ report.missing|length }}</b> 缺件待核对</span>
+    </div>
+    <p class="print-lead">{{ report.summary }}</p>
+
+    <table class="print-table">
+      <thead><tr><th>编号</th><th>设备</th><th>状态</th><th>借用人 / 预约人</th><th>借出</th><th>应还</th><th>配件核对</th></tr></thead>
+      <tbody>
+      {% for asset in report.assets %}
+      <tr>
+        <td class="mono">{{ asset.code }}</td>
+        <td><b>{{ asset.name }}</b><small>{{ asset.serial or '—' }}</small></td>
+        <td>{{ asset.status_label }}</td>
+        <td>{% if asset.active_loan %}{{ asset.active_loan.who }}{% elif asset.current_reservation %}{{ asset.current_reservation.who }}{% elif asset.next_reservation %}{{ asset.next_reservation.who }}（下一预约）{% else %}—{% endif %}</td>
+        <td>{{ asset.active_loan.checked_out_label if asset.active_loan else '—' }}</td>
+        <td>{{ asset.active_loan.due_label if asset.active_loan else '—' }}</td>
+        <td>{% if asset.active_loan and asset.active_loan.missing_count %}<span class="bad">缺 {{ asset.active_loan.missing|map(attribute='name')|join('、') }}</span>{% elif asset.active_loan %}已借出 {{ asset.active_loan.kit_returned }}/{{ asset.active_loan.kit_total }}{% else %}待交接 {{ asset.kit_count }} 件{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="print-notes">
+      <div><h3>异常与待办</h3>
+        {% if report.conflicts %}{% for conflict in report.conflicts %}<p>预约冲突：{{ conflict.asset_code }} · {{ conflict.left.who }} {{ conflict.left_range }} / {{ conflict.right.who }} {{ conflict.right_range }}</p>{% endfor %}{% endif %}
+        {% if report.missing %}{% for item in report.missing %}<p>缺件：{{ item.asset_name }} · {{ item.who }} · {{ item['items'] }}</p>{% endfor %}{% endif %}
+        {% if not report.conflicts and not report.missing %}<p>没有阻塞异常。</p>{% endif %}
+      </div>
+      <div><h3>交接口径</h3><p>预约冲突未取消前不借出；同一台设备只能有一笔未归还记录。</p><p>归还按配件逐项点数，缺件保留待核对，核对结论才关闭记录。</p></div>
+      <div><h3>签字</h3><p>工作人员：________________</p><p>借用人：__________________</p><p>归还核对：________________</p></div>
+    </div>
+    <footer class="print-foot"><span>本单由 Loan Desk 本地台单生成，设备图为示意图。</span><span>{{ report.site }} · {{ report.desk_date }}</span></footer>
+  </article>
+</main>
+{% endblock %}

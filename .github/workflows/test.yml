@@ -1,5 +1,8 @@
 name: test
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -10,10 +13,15 @@ jobs:
           python-version: "3.12"
       - run: uv sync --locked
       - run: uv run ruff check .
-      - name: pytest with JUnit
+      - name: pytest with coverage and JUnit
         run: |
           set -o pipefail
-          uv run pytest -q --junitxml=pytest.xml 2>&1 | tee pytest.log
+          uv run pytest -q \
+            --junitxml=pytest.xml \
+            --cov=loan_desk \
+            --cov-report=term-missing \
+            --cov-report=xml:coverage.xml \
+            --cov-fail-under=75 2>&1 | tee pytest.log
       - name: Test counts
         if: always()
         run: |
@@ -28,9 +36,15 @@ jobs:
           skipped = sum(int(s.get('skipped', 0)) for s in suites)
           passed = tests - failures - errors - skipped
           line = f'collected={tests} passed={passed} failed={failures} errors={errors} skipped={skipped}'
+          coverage_line = 'coverage=n/a'
+          if os.path.exists('coverage.xml'):
+              croot = ET.parse('coverage.xml').getroot()
+              rate = float(croot.get('line-rate', 0)) * 100
+              coverage_line = f'coverage={rate:.1f}%'
           print(line)
+          print(coverage_line)
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as out:
-              out.write(f'### loan-desk pytest\n\ncommit `{os.environ["GITHUB_SHA"]}`\n\n`{line}`\n\n')
+              out.write(f'### loan-desk pytest\n\ncommit `{os.environ["GITHUB_SHA"]}`\n\n`{line}`\n\n`{coverage_line}`\n\n')
               out.write('```xml\n')
               out.write(open('pytest.xml', encoding='utf-8').read())
               out.write('\n```\n')
@@ -45,4 +59,8 @@ jobs:
           path: |
             pytest.xml
             pytest.log
-      - run: uv run alembic upgrade head
+            coverage.xml
+      - name: Migrate fresh database
+        run: |
+          mkdir -p data
+          uv run alembic upgrade head

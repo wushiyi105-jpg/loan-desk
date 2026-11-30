@@ -1,0 +1,10 @@
+# v0.1.3 本地测试摘要
+date: 2026-11-30 (Asia/Shanghai)
+python: 3.14.9 (local .venv; CI uses 3.12)
+ruff: All checks passed.
+pytest: 36 collected, 36 passed, 0 failed, 0 errors, 0 skipped.
+coverage: 1132 / 1415 statements = 80.00% (gate 75%).
+junit: pytest.xml
+coverage report: coverage.xml
+known local warnings: Starlette/httpx TestClient deprecation; several sqlite ResourceWarnings during tests. Neither fails the suite; CI output retained in Actions log.
+note: pypdf was used only locally to verify the PDF and is not a project dependency.

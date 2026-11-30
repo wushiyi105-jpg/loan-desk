@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}没有找到 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell narrow">
+  <section class="hero small"><span class="rule">404</span><h1>这个页面或设备不在台单上。</h1><p class="deck">{{ message }}</p><div class="actionline"><a class="btn" href="/app">回到借还台</a><a class="btn ghost" href="/app/records">看全部记录</a></div></section>
+</main>
+{% endblock %}

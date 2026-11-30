@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}{{ asset.name }} · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <a class="backlink" href="/app/desks/{{ rec.id }}">← 今日借还台</a>
+  {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+  {% if notice %}<div class="alert ok">{{ notice }}</div>{% endif %}
+  <section class="session-hero asset-hero">
+    <div class="asset-hero-visual"><img src="/static/devices/{{ asset.photo }}.svg" alt="{{ asset.name }}设备示意图"><span>{{ asset.code }}</span></div>
+    <div class="asset-hero-copy">
+      <span class="rule">{{ asset.category }} · {{ asset.location }}</span>
+      <h1>{{ asset.name }}</h1>
+      <p class="deck">{{ asset.note or '这台设备还没有交接备注。' }}</p>
+      <div class="hero-facts"><span class="status-badge {{ asset.tone }}">{{ asset.status_label }}</span><span>编号 {{ asset.code }}</span><span>序列号 {{ asset.serial or '—' }}</span><span>配件 {{ asset.kit_count }} 件</span></div>
+    </div>
+    <div class="session-actions">
+      {% if asset.active_loan_id %}<a class="btn" href="/app/desks/{{ rec.id }}/loans/{{ asset.active_loan_id }}">打开 {{ asset.active_loan_id }}</a>{% endif %}
+      <a class="btn ghost" href="/app/desks/{{ rec.id }}/receipt">打印借还单</a>
+    </div>
+  </section>
+
+  <div class="asset-facts">
+    <div><span>当前状态</span><b>{{ asset.status_label }}</b></div>
+    <div><span>当前借出</span><b>{{ asset.active_loan_id or '—' }}</b></div>
+    <div><span>当前预约</span><b>{{ asset.current_reservation.who if asset.current_reservation else '—' }}</b></div>
+    <div><span>下一预约</span><b>{{ asset.next_reservation.start_label if asset.next_reservation else '—' }}</b></div>
+  </div>
+
+  <div class="workspace detail-workspace">
+    <section class="pad">
+      <div class="section-head"><div><span class="eyebrow">配件清单</span><h2>交接时逐项点清</h2></div><span class="revision">共 {{ asset.kit_count }} 件</span></div>
+      <div class="kit-grid">
+        {% for item in asset.kit %}
+        <div class="kit-card"><span class="kit-mark">{{ loop.index }}</span><div><b>{{ item.name }}</b><span>标准数量 {{ item.qty }}</span></div></div>
+        {% endfor %}
+      </div>
+
+      {% if asset.active_loan %}
+      <section class="action-panel">
+        <div class="section-head"><div><span class="eyebrow">当前借出</span><h2>{{ asset.active_loan.id }} · {{ asset.active_loan.who }}</h2></div><span class="pill {{ asset.active_loan.tone }}">{{ asset.active_loan.status_label }}</span></div>
+        <p class="muted">借出 {{ asset.active_loan.checked_out_label }} · 应还 {{ asset.active_loan.due_label }} · 已归还 {{ asset.active_loan.kit_returned }}/{{ asset.active_loan.kit_total }} 件</p>
+        {% if asset.active_loan.missing_count %}<p class="status-line bad">缺 {{ asset.active_loan.missing_count }} 件：{{ asset.active_loan.missing|map(attribute='name')|join('、') }}</p>{% endif %}
+        <div class="actionline"><a class="btn" href="/app/desks/{{ rec.id }}/loans/{{ asset.active_loan.id }}">登记归还 / 核对</a></div>
+      </section>
+      {% else %}
+      <section class="action-panel">
+        <div class="section-head"><div><span class="eyebrow">交接动作</span><h2>把设备借出去</h2></div><span class="revision">同一设备同一时间只允许一笔</span></div>
+        {% if asset.status == 'conflict' %}
+        <div class="empty-banner"><b>先处理预约冲突</b><span>这台设备当前有重叠预约，取消一条后才能交接。</span></div>
+        {% else %}
+        <div class="action-columns">
+          <form class="entry-form" method="post" action="/app/desks/{{ rec.id }}/assets/{{ asset.id }}/checkout">
+            <input type="hidden" name="base_revision" value="{{ revision }}">
+            <input type="hidden" name="asset_code" value="{{ asset.code }}">
+            <label>借出时间<input type="datetime-local" name="at" value="{{ values.get('at', defaults.at) }}" required></label>
+            <label>应还时间<input type="datetime-local" name="due_at" value="{{ values.get('due_at', defaults.due_at) }}" required></label>
+            {% if asset.current_reservation %}
+            <input type="hidden" name="reservation_id" value="{{ asset.current_reservation.id }}">
+            <label>预约借用人<input value="{{ asset.current_reservation.who }}" disabled></label>
+            <label>用途<input value="{{ asset.current_reservation.purpose }}" disabled></label>
+            {% else %}
+            <label>借用人<input name="who" value="{{ values.get('who', '') }}" placeholder="姓名或社团" required></label>
+            <label>用途<input name="purpose" value="{{ values.get('purpose', '') }}" placeholder="可空"></label>
+            <label>联系方式<input name="contact" value="{{ values.get('contact', '') }}" placeholder="可空"></label>
+            {% endif %}
+            <label>交接备注<textarea name="note" rows="2" placeholder="配件、现场条件或人工确认项">{{ values.get('note', '') }}</textarea></label>
+            <div class="actionline"><button class="btn" type="submit" {% if asset.status == 'reserved' and not asset.current_reservation %}disabled{% endif %}>确认借出并签收</button></div>
+          </form>
+          <div class="side-note">
+            <span class="eyebrow">空档提示</span>
+            {% if asset.current_reservation %}<p>当前有 {{ asset.current_reservation.who }} 的预约，预约至 {{ asset.current_reservation.end_label }}；交接会写入借出记录。</p>
+            {% elif asset.next_reservation %}<p>下一预约 {{ asset.next_reservation.who }} {{ asset.next_reservation.start_label }}；借出应还时间不要跨过该预约。</p>
+            {% else %}<p>现在没有预约，可以直接登记借出。</p>{% endif %}
+            <p class="fine">借出时会冻结配件清单；归还按同一清单核对，数量不足进入待核对。</p>
+          </div>
+        </div>
+        {% endif %}
+      </section>
+
+      <section class="action-panel">
+        <div class="section-head"><div><span class="eyebrow">预约登记</span><h2>给这台设备留一个空档</h2></div><span class="revision">会先查重叠</span></div>
+        <form class="entry-form reserve-form" method="post" action="/app/desks/{{ rec.id }}/assets/{{ asset.id }}/reserve">
+          <input type="hidden" name="base_revision" value="{{ revision }}">
+          <input type="hidden" name="asset_code" value="{{ asset.code }}">
+          <label>借用人<input name="who" value="{{ values.get('who', '') }}" placeholder="姓名或社团" required></label>
+          <label>开始<input type="datetime-local" name="start" value="{{ values.get('start', defaults.start) }}" required></label>
+          <label>结束<input type="datetime-local" name="end" value="{{ values.get('end', defaults.end) }}" required></label>
+          <label>用途<input name="purpose" value="{{ values.get('purpose', '') }}" placeholder="可空"></label>
+          <label>联系方式<input name="contact" value="{{ values.get('contact', '') }}" placeholder="可空"></label>
+          <div class="actionline"><button class="btn ghost" type="submit">登记预约</button></div>
+        </form>
+      </section>
+      {% endif %}
+    </section>
+
+    <aside class="side">
+      <span class="eyebrow">预约记录</span>
+      {% if reservations %}
+        {% for res in reservations %}
+        <div class="reservation-row {{ 'cancelled' if res.status == 'cancelled' else '' }}">
+          <b>{{ res.who }} · {{ res.status_label }}</b>
+          <span>{{ res.start_label }}–{{ res.end_label }}</span>
+          <small>{{ res.purpose or '未写用途' }}{% if res.conflict %} · 有重叠{% endif %}</small>
+          {% if res.status == 'confirmed' %}
+          <form method="post" action="/app/desks/{{ rec.id }}/reservations/{{ res.id }}/cancel">
+            <input type="hidden" name="base_revision" value="{{ revision }}">
+            <button class="btn small ghost" type="submit">取消这条预约</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endfor %}
+      {% else %}<p class="empty">还没有预约。</p>{% endif %}
+
+      <div class="side-block"><span class="eyebrow">借出记录</span>
+        {% if loans %}
+        {% for loan in loans %}
+        <a class="record-row" href="/app/desks/{{ rec.id }}/loans/{{ loan.id }}"><b>{{ loan.who }} · {{ loan.status_label }}</b><span>{{ loan.checked_out_label }} → {{ loan.due_label }}</span><em>{{ loan.id }}</em></a>
+        {% endfor %}
+        {% else %}<p class="empty">还没有借出。</p>{% endif %}
+      </div>
+      <div class="side-block"><a class="side-link" href="/app/desks/{{ rec.id }}/assets">设备目录与空档 →</a></div>
+    </aside>
+  </div>
+</main>
+{% endblock %}

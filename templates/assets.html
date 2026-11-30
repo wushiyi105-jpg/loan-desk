@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}设备目录 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <a class="backlink" href="/app/desks/{{ rec.id }}">← 今日借还台</a>
+  {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+  {% if notice %}<div class="alert ok">{{ notice }}</div>{% endif %}
+  {% if draft %}<div class="draftbar">已带入 AI 助手草稿；先核对预约字段，再提交。 <a href="/app/desks/{{ rec.id }}/assets">清掉</a></div>{% endif %}
+  <section class="session-hero compact-hero">
+    <div><span class="rule">{{ report.site }} · {{ report.desk_date }}</span><h1>设备目录与可用时段</h1><p class="deck">按编号、名称、分类或位置找设备；输入时段只看真正能借的设备。</p></div>
+    <div class="session-actions"><a class="btn ghost" href="/app/desks/{{ rec.id }}/receipt">今日借还单</a></div>
+  </section>
+
+  <div class="workspace directory-workspace">
+    <section class="pad">
+      <form class="filter-bar" method="get" action="/app/desks/{{ rec.id }}/assets">
+        <label>搜索<input name="q" value="{{ values.get('q', '') }}" placeholder="编号、名称、序列号"></label>
+        <label>状态<select name="status"><option value="">全部</option>{% for value, label in [('available','可借'),('reserved','已预约'),('out','借用中'),('pending','待核对'),('overdue','已逾期'),('conflict','预约冲突')] %}<option value="{{ value }}" {% if values.get('status') == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <label>空档开始<input type="datetime-local" name="slot_start" value="{{ slot_start }}"></label>
+        <label>空档结束<input type="datetime-local" name="slot_end" value="{{ slot_end }}"></label>
+        <button class="btn small" type="submit">筛选</button>
+      </form>
+      {% if slot_error %}<div class="alert">{{ slot_error }}</div>{% endif %}
+      {% if availability %}
+      <div class="availability-panel">
+        <div class="section-head"><div><span class="eyebrow">查询结果</span><h2>{{ availability[0].start_label }}–{{ availability[0].end_label }}</h2></div><span class="pill ok">{{ availability|selectattr('available')|list|length }} 台可借</span></div>
+        <div class="availability-grid">
+          {% for row in availability %}
+          <div class="availability-row {{ 'ok' if row.available else 'busy' }}"><span class="mono">{{ row.asset_code }}</span><b>{{ row.asset_name }}</b><em>{{ row.label }}</em><small>{{ row.reason }}</small></div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="asset-table-wrap">
+        <table class="asset-table">
+          <thead><tr><th>设备</th><th>状态</th><th>配件</th><th>当前借出</th><th>当前 / 下一预约</th><th>位置</th></tr></thead>
+          <tbody>
+          {% for asset in assets %}
+          <tr>
+            <td><a class="table-device" href="/app/desks/{{ rec.id }}/assets/{{ asset.id }}"><img src="/static/devices/{{ asset.photo }}.svg" alt=""><span><b>{{ asset.name }}</b><small class="mono">{{ asset.code }}</small></span></a></td>
+            <td><span class="pill {{ asset.tone }}">{{ asset.status_label }}</span></td>
+            <td>{{ asset.kit_count }} 件</td>
+            <td>{{ asset.active_loan_id or '—' }}{% if asset.active_loan %}<small class="cell-note">{{ asset.active_loan.who }}</small>{% endif %}</td>
+            <td>{% if asset.current_reservation %}{{ asset.current_reservation.who }}<small class="cell-note">使用中 {{ asset.current_reservation.start_label }}–{{ asset.current_reservation.end_label }}</small>{% elif asset.next_reservation %}{{ asset.next_reservation.who }}<small class="cell-note">{{ asset.next_reservation.start_label }}</small>{% else %}—{% endif %}</td>
+            <td>{{ asset.location or '—' }}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% if not assets %}<p class="empty">没有符合条件的设备。</p>{% endif %}
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="side-block first">
+        <span class="eyebrow">新建预约</span>
+        <form class="entry-form" method="post" action="/app/desks/{{ rec.id }}/reservations">
+          <input type="hidden" name="base_revision" value="{{ revision }}">
+          <label>设备编号<input name="asset_code" value="{{ values.get('asset_code', '') }}" placeholder="EQ-8841" required></label>
+          <label>借用人<input name="who" value="{{ values.get('who', '') }}" placeholder="姓名或社团" required></label>
+          <label>开始<input type="datetime-local" name="start" value="{{ values.get('start', defaults.start) }}" required></label>
+          <label>结束<input type="datetime-local" name="end" value="{{ values.get('end', defaults.end) }}" required></label>
+          <label>用途<input name="purpose" value="{{ values.get('purpose', '') }}"></label>
+          <label>联系方式<input name="contact" value="{{ values.get('contact', '') }}"></label>
+          <button class="btn" type="submit">登记预约</button>
+        </form>
+        {% if draft %}<p class="fine">草稿字段已填入；未提供的字段保持空白，不自动补造。</p>{% endif %}
+      </div>
+      <div class="side-block">
+        <span class="eyebrow">加入设备档案</span>
+        <details class="entry-card">
+          <summary>新设备与配件 <span>补录</span></summary>
+          <form class="entry-form" method="post" action="/app/desks/{{ rec.id }}/assets">
+            <input type="hidden" name="base_revision" value="{{ revision }}">
+            <label>设备 ID<input name="asset_id" value="{{ values.get('asset_id', '') }}" placeholder="留空自动生成"></label>
+            <label>设备编号<input name="code" value="{{ values.get('code', '') }}" placeholder="EQ-9001" required></label>
+            <label>名称<input name="name" value="{{ values.get('name', '') }}" placeholder="便携音箱" required></label>
+            <label>分类<input name="category" value="{{ values.get('category', '') }}" placeholder="影音" required></label>
+            <label>序列号<input name="serial" value="{{ values.get('serial', '') }}"></label>
+            <label>位置<input name="location" value="{{ values.get('location', '') }}" placeholder="A 架 1 层"></label>
+            <label>配件清单<input name="kit" value="{{ values.get('kit', '') }}" placeholder="电源:1;遥控器:1" required></label>
+            <label>备注<textarea name="note" rows="2">{{ values.get('note', '') }}</textarea></label>
+            <button class="btn ghost" type="submit">加入目录</button>
+          </form>
+        </details>
+      </div>
+      <div class="side-block"><a class="side-link" href="/app/desks/{{ rec.id }}">← 回到今日队列</a></div>
+    </aside>
+  </div>
+</main>
+{% endblock %}

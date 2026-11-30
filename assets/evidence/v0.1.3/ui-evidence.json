@@ -1,0 +1,452 @@
+{
+  "generated_at": "2026-11-30T09:57:04+00:00",
+  "base_url": "http://127.0.0.1:8013",
+  "browser": "Microsoft Edge via Playwright (headless)",
+  "record_id": "06c662246171",
+  "shots": [
+    {
+      "name": "loan-desk-landing-1440",
+      "path": "assets/shots/v0.1.3/loan-desk-landing-1440.png",
+      "url": "http://127.0.0.1:8013/",
+      "viewport": {
+        "width": 1440,
+        "height": 980
+      },
+      "title": "Loan Desk · 设备借出、交接与归还核对",
+      "body_width": 1440,
+      "horizontal_overflow_px": 0,
+      "broken_images": [],
+      "work_items": 0,
+      "h1": "设备借给谁，配件回来没有。"
+    },
+    {
+      "name": "loan-desk-workbench-1440",
+      "path": "assets/shots/v0.1.3/loan-desk-workbench-1440.png",
+      "url": "http://127.0.0.1:8013/app",
+      "viewport": {
+        "width": 1440,
+        "height": 980
+      },
+      "title": "借还台 · Loan Desk",
+      "body_width": 1440,
+      "horizontal_overflow_px": 0,
+      "broken_images": [],
+      "work_items": 0,
+      "h1": "先看今天哪台设备要交接。"
+    },
+    {
+      "name": "loan-desk-assistant-1440",
+      "path": "assets/shots/v0.1.3/loan-desk-assistant-1440.png",
+      "url": "http://127.0.0.1:8013/app/assistant",
+      "viewport": {
+        "width": 1440,
+        "height": 980
+      },
+      "title": "AI 助手 · Loan Desk",
+      "body_width": 1440,
+      "horizontal_overflow_px": 0,
+      "broken_images": [],
+      "work_items": 0,
+      "h1": "让 AI 先整理，再核对提交。"
+    },
+    {
+      "name": "loan-desk-desk-1440",
+      "path": "assets/shots/v0.1.3/loan-desk-desk-1440.png",
+      "url": "http://127.0.0.1:8013/app/desks/06c662246171",
+      "viewport": {
+        "width": 1440,
+        "height": 980
+      },
+      "title": "今日借还台 · 南门工具库",
+      "body_width": 1440,
+      "horizontal_overflow_px": 0,
+      "broken_images": [],
+      "work_items": 11,
+      "h1": "今天哪台设备该交接？"
+    },
+    {
+      "name": "loan-desk-assets-1440",
+      "path": "assets/shots/v0.1.3/loan-desk-assets-1440.png",
+      "url": "http://127.0.0.1:8013/app/desks/06c662246171/assets",
+      "viewport": {
+        "width": 1440,
+        "height": 980
+      },
+      "title": "设备目录 · Loan Desk",
+      "body_width": 1440,
+      "horizontal_overflow_px": 0,
+      "broken_images": [],
+      "work_items": 0,
+      "h1": "设备目录与可用时段"
+    },
+    {
+      "name": "loan-desk-availability-1440",
+      "path": "assets/shots/v0.1.3/loan-desk-availability-1440.png",
+      "url": "http://127.0.0.1:8013/app/desks/06c662246171/assets?slot_start=2026-11-30T12:30&slot_end=2026-11-30T13:30",
+      "viewport": {
+        "width": 1440,
+        "height": 980
+      },
+      "title": "设备目录 · Loan Desk",
+      "body_width": 1440,
+      "horizontal_overflow_px": 0,
+      "broken_images": [],
+      "work_items": 0,
+      "h1": "设备目录与可用时段"
+    },
+    {
+      "name": "loan-desk-asset-conflict-1440",
+      "path": "assets/shots/v0.1.3/loan-desk-asset-conflict-1440.png",
+      "url": "http://127.0.0.1:8013/app/desks/06c662246171/assets/A-101",
+      "viewport": {
+        "width": 1440,
+        "height": 980
+      },
+      "title": "便携投影仪 · Loan Desk",
+      "body_width": 1440,
+      "horizontal_overflow_px": 0,
+      "broken_images": [],
+      "work_items": 0,
+      "h1": "便携投影仪"
+    },
+    {
+      "name": "loan-desk-loan-pending-1440",
+      "path": "assets/shots/v0.1.3/loan-desk-loan-pending-1440.png",
+      "url": "http://127.0.0.1:8013/app/desks/06c662246171/loans/LN-002",
+      "viewport": {
+        "width": 1440,
+        "height": 980
+      },
+      "title": "LN-002 · 领夹录音笔",
+      "body_width": 1440,
+      "horizontal_overflow_px": 0,
+      "broken_images": [],
+      "work_items": 0,
+      "h1": "领夹录音笔 REC-0906"
+    },
+    {
+      "name": "loan-desk-receipt-1440",
+      "path": "assets/shots/v0.1.3/loan-desk-receipt-1440.png",
+      "url": "http://127.0.0.1:8013/app/desks/06c662246171/receipt",
+      "viewport": {
+        "width": 1440,
+        "height": 980
+      },
+      "title": "设备借还单 · 南门工具库",
+      "body_width": 1440,
+      "horizontal_overflow_px": 0,
+      "broken_images": [],
+      "work_items": 0,
+      "h1": "南门工具库"
+    },
+    {
+      "name": "loan-desk-my-1440",
+      "path": "assets/shots/v0.1.3/loan-desk-my-1440.png",
+      "url": "http://127.0.0.1:8013/app/desks/06c662246171/my?who=%E6%91%84%E5%BD%B1%E7%A4%BE",
+      "viewport": {
+        "width": 1440,
+        "height": 980
+      },
+      "title": "我的借还 · 摄影社",
+      "body_width": 1440,
+      "horizontal_overflow_px": 0,
+      "broken_images": [],
+      "work_items": 1,
+      "h1": "我的借还"
+    },
+    {
+      "name": "loan-desk-landing-390",
+      "path": "assets/shots/v0.1.3/loan-desk-landing-390.png",
+      "url": "http://127.0.0.1:8013/",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "title": "Loan Desk · 设备借出、交接与归还核对",
+      "body_width": 390,
+      "horizontal_overflow_px": 0,
+      "broken_images": [],
+      "work_items": 0,
+      "h1": "设备借给谁，配件回来没有。"
+    },
+    {
+      "name": "loan-desk-desk-390",
+      "path": "assets/shots/v0.1.3/loan-desk-desk-390.png",
+      "url": "http://127.0.0.1:8013/app/desks/06c662246171",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "title": "今日借还台 · 南门工具库",
+      "body_width": 390,
+      "horizontal_overflow_px": 0,
+      "broken_images": [],
+      "work_items": 11,
+      "h1": "今天哪台设备该交接？"
+    },
+    {
+      "name": "loan-desk-assets-390",
+      "path": "assets/shots/v0.1.3/loan-desk-assets-390.png",
+      "url": "http://127.0.0.1:8013/app/desks/06c662246171/assets",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "title": "设备目录 · Loan Desk",
+      "body_width": 390,
+      "horizontal_overflow_px": 0,
+      "broken_images": [],
+      "work_items": 0,
+      "h1": "设备目录与可用时段"
+    },
+    {
+      "name": "loan-desk-asset-390",
+      "path": "assets/shots/v0.1.3/loan-desk-asset-390.png",
+      "url": "http://127.0.0.1:8013/app/desks/06c662246171/assets/A-101",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "title": "便携投影仪 · Loan Desk",
+      "body_width": 390,
+      "horizontal_overflow_px": 0,
+      "broken_images": [],
+      "work_items": 0,
+      "h1": "便携投影仪"
+    },
+    {
+      "name": "loan-desk-loan-390",
+      "path": "assets/shots/v0.1.3/loan-desk-loan-390.png",
+      "url": "http://127.0.0.1:8013/app/desks/06c662246171/loans/LN-002",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "title": "LN-002 · 领夹录音笔",
+      "body_width": 390,
+      "horizontal_overflow_px": 0,
+      "broken_images": [],
+      "work_items": 0,
+      "h1": "领夹录音笔 REC-0906"
+    },
+    {
+      "name": "loan-desk-receipt-390",
+      "path": "assets/shots/v0.1.3/loan-desk-receipt-390.png",
+      "url": "http://127.0.0.1:8013/app/desks/06c662246171/receipt",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "title": "设备借还单 · 南门工具库",
+      "body_width": 390,
+      "horizontal_overflow_px": 0,
+      "broken_images": [],
+      "work_items": 0,
+      "h1": "南门工具库"
+    },
+    {
+      "name": "loan-desk-settings-390",
+      "path": "assets/shots/v0.1.3/loan-desk-settings-390.png",
+      "url": "http://127.0.0.1:8013/app/settings/ai",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "title": "模型设置 · Loan Desk",
+      "body_width": 390,
+      "horizontal_overflow_px": 0,
+      "broken_images": [],
+      "work_items": 0,
+      "h1": "接自己的模型，Key 不落明文。"
+    },
+    {
+      "name": "loan-desk-assistant-390",
+      "path": "assets/shots/v0.1.3/loan-desk-assistant-390.png",
+      "url": "http://127.0.0.1:8013/app/assistant",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "title": "AI 助手 · Loan Desk",
+      "body_width": 390,
+      "horizontal_overflow_px": 0,
+      "broken_images": [],
+      "work_items": 0,
+      "h1": "让 AI 先整理，再核对提交。"
+    },
+    {
+      "name": "loan-desk-404-390",
+      "path": "assets/shots/v0.1.3/loan-desk-404-390.png",
+      "url": "http://127.0.0.1:8013/app/desks/not-a-real-desk",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "title": "没有找到 · Loan Desk",
+      "body_width": 390,
+      "horizontal_overflow_px": 0,
+      "broken_images": [],
+      "work_items": 0,
+      "h1": "这个页面或设备不在台单上。"
+    }
+  ],
+  "checks": [
+    {
+      "name": "loan-desk-landing-1440",
+      "horizontal_overflow": true,
+      "images_loaded": true,
+      "has_h1": true
+    },
+    {
+      "name": "loan-desk-workbench-1440",
+      "horizontal_overflow": true,
+      "images_loaded": true,
+      "has_h1": true
+    },
+    {
+      "name": "loan-desk-assistant-1440",
+      "horizontal_overflow": true,
+      "images_loaded": true,
+      "has_h1": true
+    },
+    {
+      "name": "loan-desk-desk-1440",
+      "horizontal_overflow": true,
+      "images_loaded": true,
+      "has_h1": true
+    },
+    {
+      "name": "loan-desk-assets-1440",
+      "horizontal_overflow": true,
+      "images_loaded": true,
+      "has_h1": true
+    },
+    {
+      "name": "loan-desk-availability-1440",
+      "horizontal_overflow": true,
+      "images_loaded": true,
+      "has_h1": true
+    },
+    {
+      "name": "loan-desk-asset-conflict-1440",
+      "horizontal_overflow": true,
+      "images_loaded": true,
+      "has_h1": true
+    },
+    {
+      "name": "loan-desk-loan-pending-1440",
+      "horizontal_overflow": true,
+      "images_loaded": true,
+      "has_h1": true
+    },
+    {
+      "name": "loan-desk-receipt-1440",
+      "horizontal_overflow": true,
+      "images_loaded": true,
+      "has_h1": true
+    },
+    {
+      "name": "loan-desk-my-1440",
+      "horizontal_overflow": true,
+      "images_loaded": true,
+      "has_h1": true
+    },
+    {
+      "name": "loan-desk-landing-390",
+      "horizontal_overflow": true,
+      "images_loaded": true,
+      "has_h1": true
+    },
+    {
+      "name": "loan-desk-desk-390",
+      "horizontal_overflow": true,
+      "images_loaded": true,
+      "has_h1": true
+    },
+    {
+      "name": "loan-desk-assets-390",
+      "horizontal_overflow": true,
+      "images_loaded": true,
+      "has_h1": true
+    },
+    {
+      "name": "loan-desk-asset-390",
+      "horizontal_overflow": true,
+      "images_loaded": true,
+      "has_h1": true
+    },
+    {
+      "name": "loan-desk-loan-390",
+      "horizontal_overflow": true,
+      "images_loaded": true,
+      "has_h1": true
+    },
+    {
+      "name": "loan-desk-receipt-390",
+      "horizontal_overflow": true,
+      "images_loaded": true,
+      "has_h1": true
+    },
+    {
+      "name": "loan-desk-settings-390",
+      "horizontal_overflow": true,
+      "images_loaded": true,
+      "has_h1": true
+    },
+    {
+      "name": "loan-desk-assistant-390",
+      "horizontal_overflow": true,
+      "images_loaded": true,
+      "has_h1": true
+    },
+    {
+      "name": "loan-desk-404-390",
+      "horizontal_overflow": true,
+      "images_loaded": true,
+      "has_h1": true
+    }
+  ],
+  "api": {
+    "root": 200,
+    "desk": 200,
+    "asset": 200,
+    "loan": 200,
+    "receipt": 200,
+    "404": 404
+  },
+  "exports": [
+    {
+      "url": "http://127.0.0.1:8013/app/desks/06c662246171/receipt.csv",
+      "status": 200,
+      "bytes": 486,
+      "path": "examples/sample-receipt.csv"
+    },
+    {
+      "url": "http://127.0.0.1:8013/app/desks/06c662246171/receipt.md",
+      "status": 200,
+      "bytes": 1665,
+      "path": "examples/sample-receipt.md"
+    },
+    {
+      "url": "http://127.0.0.1:8013/app/desks/06c662246171/queue.csv",
+      "status": 200,
+      "bytes": 508,
+      "path": "examples/sample-queue.csv"
+    },
+    {
+      "url": "http://127.0.0.1:8013/app/desks/06c662246171/assets.csv",
+      "status": 200,
+      "bytes": 509,
+      "path": "examples/sample-assets.csv"
+    }
+  ],
+  "pdf": "assets/shots/v0.1.3/loan-desk-receipt-A4.pdf",
+  "video_raw": "assets/shots/v0.1.3/video/page@f807539117650801e62085b45384d658.webm",
+  "console_errors": [],
+  "limits": [
+    "设备图为本地 SVG 示意图，不是客户设备照片。",
+    "扫码定位为编号输入/扫码枪字符串，不是摄像头扫码；实体扫码枪未实测。",
+    "AI 助手未用真实 Key 调真实模型；截图不宣称模型已连通。",
+    "样例为本地种子数据，未接入真实社团/门店用户。"
+  ]
+}

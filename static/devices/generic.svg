@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="设备示意图">
+<rect width="320" height="200" fill="#1b2a28"/>
+<path d="M0 40h320M0 160h320" stroke="#365d52" stroke-width="1" opacity=".4"/>
+<rect x="92" y="62" width="136" height="78" rx="8" fill="#f0ead8"/>
+<path d="M116 88h88M116 106h62M116 124h72" stroke="#243836" stroke-width="4" opacity=".55"/>
+<circle cx="160" cy="146" r="5" fill="#a64a1d"/>
+<text x="20" y="30" fill="#e3d8be" font-family="monospace" font-size="11">NEW / DEVICE</text>
+<text x="20" y="184" fill="#8ea79e" font-family="monospace" font-size="10">LOAN DESK · DEVICE PLATE</text>
+</svg>

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}我的借还 · {{ who }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <a class="backlink" href="/app/desks/{{ rec.id }}">← 今日借还台</a>
+  {% if notice %}<div class="alert ok">{{ notice }}</div>{% endif %}
+  <section class="session-hero compact-hero">
+    <div><span class="rule">借用人视图 · {{ report.site }}</span><h1>我的借还</h1><p class="deck">按姓名筛选借出记录；这里只看自己的设备、应还时间和缺件状态。</p></div>
+    <div class="session-actions">
+      <form class="who-form" method="get" action="/app/desks/{{ rec.id }}/my">
+        <label>借用人<select name="who" onchange="this.form.submit()"><option value="">选择借用人</option>{% for name in report.borrowers %}<option value="{{ name }}" {% if name == who %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+      </form>
+    </div>
+  </section>
+  <div class="my-summary"><b>{{ who or '未选择借用人' }}</b><span>{{ loans|length }} 笔记录</span></div>
+  <div class="workspace">
+    <section class="pad">
+      {% if loans %}
+      <div class="loan-list">
+        {% for loan in loans %}
+        <a class="loan-card {{ loan.tone }}" href="/app/desks/{{ rec.id }}/loans/{{ loan.id }}">
+          <div class="loan-card-head"><span class="mono">{{ loan.asset_code }}</span><span class="pill {{ loan.tone }}">{{ loan.status_label }}</span></div>
+          <h3>{{ loan.asset_name }}</h3>
+          <p>{{ loan.purpose or '未写用途' }}</p>
+          <div class="loan-card-facts"><span>借出 {{ loan.checked_out_label }}</span><span>应还 {{ loan.due_label }}</span><span>配件 {{ loan.kit_returned }}/{{ loan.kit_total }}</span></div>
+          {% if loan.missing_count %}<b class="bad">缺 {{ loan.missing|map(attribute='name')|join('、') }}</b>{% endif %}
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-banner"><b>这个姓名还没有记录</b><span>从上方选择借用人，或先在设备详情登记一笔借出。</span></div>
+      {% endif %}
+    </section>
+    <aside class="side">
+      <span class="eyebrow">借用人的下一步</span>
+      <p class="fine">借出后看应还时间；归还时到设备详情或借出记录页逐项点数。缺件不是完成，需工作人员核对后才能关闭。</p>
+      <div class="side-block"><a class="side-link" href="/app/desks/{{ rec.id }}/assets">查看设备目录 →</a></div>
+    </aside>
+  </div>
+</main>
+{% endblock %}

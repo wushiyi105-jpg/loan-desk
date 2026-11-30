@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}借还台 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <section class="hero small">
+    <span class="rule">{{ p.kicker }}</span>
+    <h1>先看今天哪台设备要交接。</h1>
+    <p class="deck">工作人员从待交接队列开始；借用人从「我的借还」查看自己的设备和归还时间。</p>
+    <div class="steps">{% for step in p.steps %}<span><b>0{{ loop.index }}</b>{{ step }}</span>{% endfor %}</div>
+  </section>
+  {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+  {% if notice %}<div class="alert ok">{{ notice }}</div>{% endif %}
+
+  <div class="workspace home-workspace">
+    <section class="pad">
+      <div class="section-head"><div><span class="eyebrow">开始一张台单</span><h2>今天的设备借还</h2></div><span class="revision">本地日期 {{ today }}</span></div>
+      <div class="start-grid">
+        <form class="start-card" method="post" action="/app/desks/sample">
+          <span class="card-index">S</span><h3>样例台单</h3><p>6 台设备、2 组重叠预约、1 笔缺件待核对，直接把完整流程打开。</p>
+          <label>台单日期<input type="date" name="desk_date" value="{{ sample.desk_date }}"></label>
+          <button class="btn" type="submit">打开样例</button>
+        </form>
+        <form class="start-card" method="post" action="/app/desks/blank">
+          <span class="card-index">N</span><h3>空白台单</h3><p>从设备档案开始登记；加入第一台设备后，预约、交接和归还都在这张台单上。</p>
+          <label>台单日期<input type="date" name="desk_date" value="{{ today }}"></label>
+          <button class="btn ghost" type="submit">新建空白</button>
+        </form>
+      </div>
+      <div class="sample-strip">
+        <div><span class="eyebrow">样例文件</span><b>{{ sample.summary }}</b></div>
+        <div class="quick-facts"><span><b>{{ sample.handover|length }}</b> 待交接</span><span><b>{{ sample.active|length }}</b> 在处理</span><span><b>{{ sample.conflicts|length }}</b> 冲突</span></div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <span class="eyebrow">最近打开</span>
+      {% if records %}
+        {% for r in records %}
+        <a class="recent" href="/app/desks/{{ r.id }}"><b>{{ r.summary[:56] }}</b><span>{{ r.desk_date }} · {{ r.created_at[:16].replace('T',' ') }}</span></a>
+        {% endfor %}
+      {% else %}<p class="empty">还没有台单。先用样例跑一单。</p>{% endif %}
+      <a class="side-link" href="/app/records">全部记录 →</a>
+      <div class="side-block">
+        <span class="eyebrow">默认工作方式</span>
+        <p class="fine">工作人员默认看「待交接设备」。借用人的入口在台单页的「我的借还」，按姓名筛选自己的借出与缺件。</p>
+      </div>
+    </aside>
+  </div>
+</main>
+{% endblock %}

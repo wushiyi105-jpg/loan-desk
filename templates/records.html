@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}记录 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell narrow">
+  <section class="hero small"><span class="rule">全部记录</span><h1>台单与旧版记录</h1><p class="deck">台单保留设备状态和 revision；旧版 CSV 对账记录仍可打开和导出。</p></section>
+  <section class="pad">
+    <div class="section-head"><div><span class="eyebrow">台单</span><h2>每日借还台</h2></div><a class="textlink" href="/app">新建 →</a></div>
+    {% if sessions %}
+    <div class="record-list">{% for r in sessions %}<a class="record-row" href="/app/desks/{{ r.id }}"><b>{{ r.summary }}</b><span>{{ r.desk_date }} · {{ r.created_at[:16].replace('T',' ') }}</span><em>{{ r.status }}</em></a>{% endfor %}</div>
+    {% else %}<p class="empty">还没有台单。</p>{% endif %}
+  </section>
+  {% if legacy %}
+  <section class="pad">
+    <div class="section-head"><div><span class="eyebrow">旧版</span><h2>CSV 对账记录</h2></div></div>
+    <div class="record-list">{% for r in legacy %}<a class="record-row" href="/app/records/{{ r.id }}"><b>{{ r.summary }}</b><span>{{ r.created_at[:16].replace('T',' ') }}</span><em>{{ r.status }}</em></a>{% endfor %}</div>
+  </section>
+  {% endif %}
+</main>
+{% endblock %}

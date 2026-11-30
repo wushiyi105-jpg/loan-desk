@@ -95,7 +95,7 @@ class SettingsStore:
         if data.get("schema_version") != 2:
             data["schema_version"] = 2
             changed = True
-        data.setdefault("display_name", "本机用户")
+        data.setdefault("display_name", "林师傅")
         data.setdefault("unit", self.default_unit)
         if changed:
             self._write(data)
@@ -103,7 +103,7 @@ class SettingsStore:
 
     def save_profile(self, display_name: str, unit: str) -> None:
         data = self.read()
-        data["display_name"] = display_name.strip()[:40] or "本机用户"
+        data["display_name"] = display_name.strip()[:40] or "林师傅"
         data["unit"] = unit.strip()[:20] or self.default_unit
         self._write(data)
 

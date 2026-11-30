@@ -6,54 +6,47 @@ PRODUCT = {
   "slug": "loan-desk",
   "pkg": "loan_desk",
   "cn": "借还台",
-  "kicker": "设备借用冲突与归还核对",
-  "headline": "同一台设备，不能借给两个人。",
-  "deck": "建物品与配件档案，查预约重叠；交接时确认配件齐套，缺件归还留待核对。",
-  "action": "检查借还档期",
+  "kicker": "设备借出、交接与归还核对",
+  "headline": "设备借给谁，配件回来没有。",
+  "headline_lines": ["设备借给谁，", "配件回来没有。"],
+  "deck": "把共享工具库的设备档案、预约空档、交接签收和缺件核对放在同一张台单上，最后打印成一页借还单。",
+  "action": "打开今日借还台",
   "steps": [
-    "登记设备与配件",
-    "检查时间冲突",
-    "确认借出或归还"
+    "选设备与时段",
+    "交接签收",
+    "归还核对配件"
   ],
   "fields": [
-    {
-      "name": "assets",
-      "label": "设备（asset,name,kit）",
-      "rows": 7
-    },
-    {
-      "name": "reservations",
-      "label": "预约（asset,start,end,who）",
-      "rows": 8
-    },
-    {
-      "name": "want_start",
-      "label": "查询开始",
-      "rows": 1
-    },
-    {
-      "name": "want_end",
-      "label": "查询结束",
-      "rows": 1
-    }
+    {"name": "asset_code", "label": "设备编号", "placeholder": "例如 EQ-8841"},
+    {"name": "who", "label": "借用人 / 社团", "placeholder": "例如 新媒体社"},
+    {"name": "start", "label": "开始时间", "placeholder": "2026-11-30 15:00"},
+    {"name": "end", "label": "结束时间", "placeholder": "2026-11-30 17:00"},
+    {"name": "purpose", "label": "用途", "placeholder": "例如 招新宣讲"},
+    {"name": "contact", "label": "联系方式", "placeholder": "手机或微信，可空"},
+    {"name": "note", "label": "交接备注", "placeholder": "配件、现场条件或需人工确认项"}
   ],
   "sample": {
-    "assets": "asset,name,kit\nA1,投影仪,电源;遥控器;HDMI\nA2,相机,电池;背带\nA3,三脚架,云台\nA4,录音笔,USB线\nA5,平板,充电器\nA6,灯架,灯罩",
-    "reservations": "asset,start,end,who\nA1,2026-11-28 09:00,2026-11-28 12:00,社团A\nA1,2026-11-28 11:30,2026-11-28 14:00,社团B\nA2,2026-11-28 10:00,2026-11-28 16:00,社团A\nA3,2026-11-29 09:00,2026-11-29 11:00,社团C",
-    "want_start": "2026-11-28 11:00",
-    "want_end": "2026-11-28 13:00"
+    "asset_code": "EQ-8841",
+    "who": "新媒体社",
+    "start": "2026-11-30 15:00",
+    "end": "2026-11-30 17:00",
+    "purpose": "招新宣讲",
+    "contact": "13800001234",
+    "note": "需要 HDMI 线和遥控器，现场有投影幕布"
   },
   "theme": {
-    "bg": "#f0f0eb",
-    "surface": "#fffef9",
-    "ink": "#2b2e2a",
-    "muted": "#72756d",
-    "line": "#d6d8cf",
-    "accent": "#5b5f96",
-    "accent2": "#a66b2c",
-    "radius": "8px",
+    "bg": "#ebe9e2",
+    "surface": "#fffdf6",
+    "ink": "#17201f",
+    "muted": "#626760",
+    "line": "#c8c5b9",
+    "accent": "#1d4f49",
+    "accent2": "#a64a1d",
+    "blue": "#365d7d",
+    "radius": "6px",
     "font": "system-ui, sans-serif",
-    "serif": "Georgia, serif"
+    "serif": "Georgia, 'Times New Roman', serif",
+    "mono": "ui-monospace, 'Cascadia Mono', Consolas, monospace"
   },
-  "layout": "split"
+  "layout": "board"
 }

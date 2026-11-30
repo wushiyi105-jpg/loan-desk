@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}{{ report.title }} · {{ report.site }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <a class="backlink" href="/app">← 借还台工作台</a>
+  {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+  {% if notice %}<div class="alert ok">{{ notice }}</div>{% endif %}
+  <section class="session-hero">
+    <div>
+      <span class="rule">{{ report.site }} · {{ report.desk_date }}</span>
+      <h1>今天哪台设备该交接？</h1>
+      <p class="deck">{{ report.summary }}</p>
+      <div class="hero-facts"><span>计算时间 {{ report.as_of_label }}</span><span>revision {{ revision }}</span><span>{{ report.asset_count }} 台设备</span></div>
+    </div>
+    <div class="session-actions">
+      <a class="btn" href="/app/desks/{{ rec.id }}/receipt">打印借还单</a>
+      <a class="btn ghost" href="/app/desks/{{ rec.id }}/receipt.csv">导出 CSV</a>
+      <a class="btn ghost" href="/app/desks/{{ rec.id }}/receipt.md">导出 Markdown</a>
+    </div>
+  </section>
+
+  <div class="metrics">{% for m in report.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}</div>
+
+  <div class="tabs"><a class="tab active" href="/app/desks/{{ rec.id }}">工作人员 · 待交接</a><a class="tab" href="/app/desks/{{ rec.id }}/my">我的借还</a><a class="tab" href="/app/desks/{{ rec.id }}/assets">设备目录与空档</a><a class="tab" href="/app/desks/{{ rec.id }}/history">借用历史</a></div>
+
+  <div class="workspace board-workspace">
+    <section>
+      <div class="section-head"><div><span class="eyebrow">按开始时间排</span><h2>待交接与待归还</h2></div><span class="status-badge {{ 'bad' if report.status == 'partial' else 'good' }}">{{ report.status_label }}</span></div>
+      {% if report.queue %}
+      <div class="queue-list">
+        {% for row in report.queue %}
+        <a class="queue-row {{ row.tone }}" href="{% if row.type == 'handover' %}/app/desks/{{ rec.id }}/assets/{{ row.asset_id }}{% else %}/app/desks/{{ rec.id }}/loans/{{ row.loan_id }}{% endif %}">
+          <div class="queue-code"><span class="mono">{{ row.asset_code }}</span><small>{{ row.asset_name }}</small></div>
+          <div class="queue-main"><b>{{ row.who }}</b><span>{{ row.purpose or '未写用途' }}</span></div>
+          <div class="queue-time"><span>{{ row.start_label }}–{{ row.end_label }}</span><b>{{ row.waiting }}</b></div>
+          <div class="queue-action">{% if row.type == 'handover' %}交接 →{% elif row.type == 'pending' %}核对缺件 →{% else %}登记归还 →{% endif %}</div>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-banner"><b>今天没有待交接设备</b><span>可以打开设备目录查空档，或直接登记一台新设备。</span></div>
+      {% endif %}
+
+      <div class="section-head spaced"><div><span class="eyebrow">设备状态</span><h2>库存与预约</h2></div><a class="textlink" href="/app/desks/{{ rec.id }}/assets">打开目录 →</a></div>
+      <div class="asset-grid">
+        {% for asset in report.assets %}
+        <a class="asset-card {{ asset.tone }}" href="/app/desks/{{ rec.id }}/assets/{{ asset.id }}">
+          <div class="asset-visual"><img src="/static/devices/{{ asset.photo }}.svg" alt="{{ asset.name }}设备示意图"><span class="asset-code mono">{{ asset.code }}</span></div>
+          <div class="asset-body">
+            <header><h3>{{ asset.name }}</h3><span class="pill {{ asset.tone }}">{{ asset.status_label }}</span></header>
+            <div class="asset-meta"><span>{{ asset.category }}</span><span>{{ asset.location }}</span><span>配件 {{ asset.kit_count }} 件</span></div>
+            {% if asset.active_loan_id %}<p class="asset-state"><b>{{ asset.active_loan_id }}</b> · {{ asset.active_loan.who }} · 应还 {{ asset.active_loan.due_label }}</p>
+            {% elif asset.current_reservation %}<p class="asset-state"><b>{{ asset.current_reservation.who }}</b> · 预约至 {{ asset.current_reservation.end_label }}</p>
+            {% elif asset.next_reservation %}<p class="asset-state">下一预约 {{ asset.next_reservation.who }} · {{ asset.next_reservation.start_label }}</p>
+            {% else %}<p class="asset-state">当前没有借出或预约。</p>{% endif %}
+            {% if asset.missing_count %}<span class="asset-alert">缺 {{ asset.missing_count }} 件配件</span>{% endif %}
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+    </section>
+
+    <aside class="side console-side">
+      <span class="eyebrow">快速定位</span>
+      <form class="scan-form" method="get" action="/app/desks/{{ rec.id }}/scan">
+        <label>扫码枪或手动输入设备编号</label>
+        <div class="inline-control"><input name="code" placeholder="EQ-8841 / CAM-2207" autocomplete="off"><button class="btn small" type="submit">定位</button></div>
+      </form>
+
+      {% if report.conflicts %}
+      <div class="side-block">
+        <span class="eyebrow">预约冲突</span>
+        {% for conflict in report.conflicts %}
+        <div class="conflict-row">
+          <b>{{ conflict.asset_id }} · {{ conflict.left.asset_name }}</b>
+          <span>{{ conflict.left.who }} {{ conflict.left_range }} / {{ conflict.right.who }} {{ conflict.right_range }}</span>
+          <div class="conflict-actions">
+            <form method="post" action="/app/desks/{{ rec.id }}/reservations/{{ conflict.left.id }}/cancel">
+              <input type="hidden" name="base_revision" value="{{ revision }}">
+              <button class="btn small ghost" type="submit">取消 {{ conflict.left.who }}</button>
+            </form>
+            <form method="post" action="/app/desks/{{ rec.id }}/reservations/{{ conflict.right.id }}/cancel">
+              <input type="hidden" name="base_revision" value="{{ revision }}">
+              <button class="btn small ghost" type="submit">取消 {{ conflict.right.who }}</button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if report.missing %}
+      <div class="side-block">
+        <span class="eyebrow">缺件待核对</span>
+        {% for item in report.missing %}
+        <a class="missing-row" href="/app/desks/{{ rec.id }}/loans/{{ item.loan_id }}"><b>{{ item.asset_name }} · {{ item.who }}</b><span>{{ item['items'] }}</span><em>打开核对 →</em></a>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <div class="side-block">
+        <span class="eyebrow">交接口径</span>
+        <p class="fine">设备借出前必须确认预约空档；同一台设备只能有一笔未归还记录。归还时按配件逐项点数，缺件保留「待核对」，核对结论才关闭记录。</p>
+      </div>
+      <a class="side-link" href="/app/records">全部台单记录 →</a>
+    </aside>
+  </div>
+</main>
+{% endblock %}

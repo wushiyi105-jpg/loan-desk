@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}AI 助手 · {{ p.name }}{% endblock %}
 {% block body %}
+<main class="shell">
 <section class="pagehead">
   <p class="eyebrow">AI 助手 · 只填字段，不代替提交</p>
   <h1>让 AI 先整理，再核对提交。</h1>
@@ -49,7 +50,7 @@
   </table></div>
   {% if proposal.missing %}<div class="notice warn"><b>待确认</b><ul>{% for item in proposal.missing %}<li>{{ item }}</li>{% endfor %}</ul></div>{% endif %}
   <div class="actionline">
-    <a class="btn" href="/app?draft={{ draft_id }}">回填到表单核对</a>
+    {% if latest %}<a class="btn" href="/app/desks/{{ latest.id }}/assets?draft={{ draft_id }}">回填到预约表单核对</a>{% else %}<a class="btn" href="/app">先开一张台单</a>{% endif %}
     <a class="btn ghost" href="/app">手动填写</a>
   </div>
 </section>
@@ -60,6 +61,7 @@ document.getElementById('fill-ai-sample')?.addEventListener('click', () => {
   const text = Object.entries(AI_SAMPLE).map(([k, v]) => `${k}: ${v}`).join('\n\n');
   document.querySelector('textarea[name="text"]').value = text;
 });
-document.getElementById('fill-ai-blank')?.addEventListener('click', () => { location.href = '/app'; });
+document.getElementById('fill-ai-blank')?.addEventListener('click', () => { location.href = '{% if latest %}/app/desks/{{ latest.id }}/assets{% else %}/app{% endif %}'; });
 </script>
+</main>
 {% endblock %}

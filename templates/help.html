@@ -1,13 +1,23 @@
 {% extends "base.html" %}
 {% block title %}帮助 · {{ p.name }}{% endblock %}
 {% block body %}
-<main class="shell narrow">
-  <section class="hero small"><span class="rule">帮助</span><h1>怎么开始，失败了怎么找回</h1></section>
-  <section class="pad prose">
-    <h3>三步</h3><ol><li>在工作台点「填入样例」，先看一遍结果。</li><li>换成自己的真实单据；错误会指出哪一列、哪一行。</li><li>打开记录页导出 CSV 或 Markdown，带走差异单。</li></ol>
-    <h3>数据在哪</h3><p>默认在 <code>data/{{ p.repo }}.db</code>；可用环境变量改路径。导出的文件由记录页生成，不额外复制隐私字段。</p>
-    <h3>模型没接入</h3><p>AI 助手会退回本地规则建议；所有结果都能在手工表单里改完再保存。模型 Key 由使用者自己配置。</p>
-    <h3>支持</h3><p>在 GitHub 仓开 Issue，附上记录 ID 和复现输入；不要贴 Key 或隐私原文。</p>
+<main class="shell narrow prose">
+  <section class="hero small"><span class="rule">帮助与数据说明</span><h1>先交接，再归还，最后核对。</h1><p class="deck">Loan Desk 是本地单机借还台。设备、预约、借出和检查记录都在本机 SQLite；模型 Key 单独加密。</p></section>
+  <section class="pad">
+    <h3>第一次使用</h3>
+    <p>打开 <a href="/app">借还台</a>，选「样例台单」看完整流程，或「空白台单」从设备档案开始。设备目录支持编号、名称、序列号和位置搜索；扫码枪或手动输入编号后可定位设备。</p>
+    <h3>主流程</h3>
+    <p>设备目录 → 预约空档 → 交接签收 → 归还逐项点数 → 缺件核对。预约冲突未取消时不能借出；同一台设备同一时间只允许一笔未归还记录。</p>
+    <h3>导出去哪</h3>
+    <p>台单顶部的「打印借还单」是可打印的一页交接单；CSV 和 Markdown 从同一份计算结果生成。历史记录保留借出、归还和缺件结论。</p>
+    <h3>数据在哪</h3>
+    <p>默认在 <code>data/loan-desk.db</code>；可用环境变量 <code>LOAN_DESK_DB</code> 改路径。设备图为本地 SVG 示意图，不包含客户照片；设置文件在 <code>data/settings.json</code>。</p>
+    <h3>模型没接入</h3>
+    <p>AI 助手只提出预约字段候选，不替用户判断空档；没有配置模型时不会用本地规则假装 AI。字段仍可手动填写，保存走原有冲突检查。</p>
+    <h3>支持</h3>
+    <p>在 GitHub 仓开 Issue，附上台单 ID、revision 和复现输入；不要贴 Key 或隐私原文。</p>
+    <h3 id="project-author">作者与联系</h3>
+    <p>shiyi · GitHub <a href="https://github.com/wushiyi105-jpg">@wushiyi105-jpg</a> · <a href="tel:+8618384198104">18384198104</a></p>
   </section>
 </main>
 {% endblock %}

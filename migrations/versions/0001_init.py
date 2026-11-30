@@ -4,7 +4,6 @@ Revision ID: 0001
 Revises:
 Create Date: 2026-11-28
 """
-import sqlalchemy as sa
 from alembic import op
 
 revision = "0001"
@@ -14,16 +13,20 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.create_table(
-        "records",
-        sa.Column("id", sa.String(24), primary_key=True),
-        sa.Column("kind", sa.String(48), nullable=False, index=True),
-        sa.Column("status", sa.String(16), nullable=False),
-        sa.Column("fields", sa.JSON(), nullable=False),
-        sa.Column("result", sa.JSON(), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
-    )
+    # 旧 v0.1.1 库没有 alembic_version；这条迁移必须可重复执行。
+    op.execute("""
+        CREATE TABLE IF NOT EXISTS records (
+            id VARCHAR(24) NOT NULL,
+            kind VARCHAR(48) NOT NULL,
+            status VARCHAR(16) NOT NULL,
+            fields JSON NOT NULL,
+            result JSON NOT NULL,
+            created_at DATETIME NOT NULL,
+            updated_at DATETIME NOT NULL,
+            PRIMARY KEY (id)
+        )
+    """)
+    op.execute("CREATE INDEX IF NOT EXISTS ix_records_kind ON records (kind)")
 
 
 def downgrade() -> None:

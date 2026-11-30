@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}借用历史 · {{ report.site }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <a class="backlink" href="/app/desks/{{ rec.id }}">← 今日借还台</a>
+  <section class="session-hero compact-hero"><div><span class="rule">{{ report.site }} · {{ report.desk_date }}</span><h1>借用历史</h1><p class="deck">归还后的记录保留配件清单、缺件结论和检查时间，可按借出单回访。</p></div></section>
+  <section class="pad">
+    {% if history %}
+    <div class="history-list">
+      {% for loan in history %}
+      <a class="history-row" href="/app/desks/{{ rec.id }}/loans/{{ loan.id }}">
+        <div class="mono">{{ loan.id }}</div><div><b>{{ loan.asset_name }} · {{ loan.who }}</b><span>{{ loan.checked_out_label }} → {{ loan.returned_label }}</span></div><div>{% if loan.missing_count %}<span class="pill bad">缺 {{ loan.missing_count }} 件</span>{% else %}<span class="pill ok">齐套归还</span>{% endif %}</div><div class="history-arrow">→</div>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}<div class="empty-banner"><b>还没有已归还记录</b><span>先登记一笔借出并归还，历史会出现在这里。</span></div>{% endif %}
+  </section>
+</main>
+{% endblock %}

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="灯架示意图">
+<rect width="320" height="200" fill="#1b2a28"/>
+<path d="M0 40h320M0 160h320" stroke="#365d52" stroke-width="1" opacity=".4"/>
+<path d="M160 46v62M160 108l-52 64M160 108l52 64M160 108v64" stroke="#e3d8be" stroke-width="5" stroke-linecap="round"/>
+<rect x="104" y="18" width="112" height="32" rx="4" fill="#f0ead8" transform="rotate(-8 160 34)"/>
+<path d="M160 50l-26-10M160 50l26-10" stroke="#a64a1d" stroke-width="5"/>
+<circle cx="108" cy="175" r="6" fill="#a64a1d"/><circle cx="160" cy="175" r="6" fill="#a64a1d"/><circle cx="212" cy="175" r="6" fill="#a64a1d"/>
+<text x="20" y="30" fill="#e3d8be" font-family="monospace" font-size="11">LGT-3308 / LIGHT</text>
+<text x="20" y="184" fill="#8ea79e" font-family="monospace" font-size="10">LOAN DESK · DEVICE PLATE</text>
+</svg>

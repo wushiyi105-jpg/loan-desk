@@ -4,20 +4,25 @@
 <main class="landing">
   <section class="hero">
     <span class="rule">{{ p.kicker }}</span>
-    <h1>{{ p.headline }}</h1>
+    <h1>{% for line in p.headline_lines %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</h1>
     <p class="deck">{{ p.deck }}</p>
     <div class="steps">{% for step in p.steps %}<span><b>0{{ loop.index }}</b>{{ step }}</span>{% endfor %}</div>
-    <div class="cta-row"><a class="btn" href="/app">{{ p.action }}</a><a class="btn ghost" href="/app">打开工作台</a></div>
+    <div class="cta-row"><a class="btn" href="/app">{{ p.action }}</a><a class="btn ghost" href="/app/desks/sample">打开样例台单</a></div>
+    <p class="fine">样例是本地种子数据；设备图为本地示意图，不是客户照片。</p>
   </section>
-  <section class="proof">
-    <span class="eyebrow">真实样例的结果</span>
-    <h2>{{ sample.title }}</h2>
-    <p>{{ sample.summary }}</p>
-    <div class="metrics">{% for m in sample.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}</div>
-    {% for section in sample.sections[:1] %}
-      <div class="mini-table"><table><thead><tr>{% for c in section.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>{% for row in section.rows %}<tr>{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
-    {% endfor %}
-    <p class="fine">这是本地种子数据的实际输出，不是效果图。</p>
+  <section class="proof ticket-proof">
+    <div class="proof-head"><div><span class="eyebrow">真实样例的台单</span><h2>{{ sample.title }}</h2></div><span class="status-badge {{ 'bad' if sample.status == 'partial' else 'good' }}">{{ sample.status_label }}</span></div>
+    <p class="sample-summary">{{ sample.summary }}</p>
+    <div class="metrics compact">{% for m in sample.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}</div>
+    <div class="asset-mini-grid">
+      {% for asset in sample.assets[:4] %}
+      <div class="asset-mini">
+        <img src="/static/devices/{{ asset.photo }}.svg" alt="">
+        <div><span class="mono">{{ asset.code }}</span><b>{{ asset.name }}</b><small>{{ asset.status_label }}</small></div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="proof-note"><b>{{ sample.conflicts|length }} 组预约重叠</b><span>2 台需要在 2 小时内交接；1 笔归还缺 USB 线，保留待核对。</span></div>
   </section>
 </main>
 {% endblock %}

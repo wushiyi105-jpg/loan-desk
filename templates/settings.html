@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}设置 · {{ p.name }}{% endblock %}
 {% block body %}
+<main class="shell">
 <section class="pagehead">
   <p class="eyebrow">本机设置</p>
   <h1>先确认称呼和单位。</h1>
@@ -21,4 +22,5 @@
     <p class="muted">Key 以 Fernet 密文保存，页面只显示末四位。</p>
   </article>
 </section>
+</main>
 {% endblock %}

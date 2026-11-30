@@ -1,0 +1,6 @@
+file=assets/shots/v0.1.3/loan-desk-receipt-A4.pdf
+pages=1
+seven_columns=True
+has_usb_line=True
+has_jinja_method=False
+chars=796
