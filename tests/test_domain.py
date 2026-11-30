@@ -184,3 +184,21 @@ def test_exports_include_real_rows_and_missing():
     markdown = export_markdown(state)
     assert "# 今日借还台" in markdown
     assert "LN-001" in markdown and "收纳袋" in markdown
+
+
+def test_reservation_times_are_normalized_to_beijing_time():
+    utc_state = add_reservation(seed_state("2026-11-30"), {
+        "asset_code": "LGT-3308", "who": "时区测试", "start": "2026-11-30T02:00:00+00:00",
+        "end": "2026-11-30T03:00:00+00:00", "purpose": "UTC 输入",
+    })
+    utc_res = next(r for r in utc_state["reservations"] if r["who"] == "时区测试")
+    assert utc_res["start"] == "2026-11-30T10:00+08:00"
+    assert utc_res["end"] == "2026-11-30T11:00+08:00"
+
+    naive_state = add_reservation(seed_state("2026-11-30"), {
+        "asset_code": "LGT-3308", "who": "无时区测试", "start": "2026-11-30T14:00",
+        "end": "2026-11-30T15:00", "purpose": "本地输入",
+    })
+    naive_res = next(r for r in naive_state["reservations"] if r["who"] == "无时区测试")
+    assert naive_res["start"] == "2026-11-30T14:00+08:00"
+    assert naive_res["end"] == "2026-11-30T15:00+08:00"

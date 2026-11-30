@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import csv
 import io
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import quote
@@ -19,6 +19,7 @@ from loan_desk.adapters.model_api import OpenAICompatibleClient
 from loan_desk.app.assistant import generate_draft
 from loan_desk.app.service import apply_action, create_desk, result_for, state_for
 from loan_desk.domain.desk import (
+    BUSINESS_TZ,
     DomainError,
     asset_by_code,
     build_report,
@@ -45,8 +46,8 @@ def _local_dt(value: Any) -> str:
     try:
         parsed = datetime.fromisoformat(str(value))
         if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone.utc)
-        return parsed.astimezone().strftime("%Y-%m-%d %H:%M")
+            parsed = parsed.replace(tzinfo=BUSINESS_TZ)
+        return parsed.astimezone(BUSINESS_TZ).strftime("%Y-%m-%d %H:%M")
     except (TypeError, ValueError):
         return str(value or "")
 

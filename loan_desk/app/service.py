@@ -1,7 +1,6 @@
 """应用用例：每日借还台、预约、借出、归还核对和缺件复核。"""
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Any
 from uuid import uuid4
 
@@ -10,6 +9,7 @@ from loan_desk.domain.desk import (
     add_asset,
     add_reservation,
     build_report,
+    business_now,
     cancel_reservation,
     checkout,
     empty_state,
@@ -22,7 +22,7 @@ from loan_desk.domain.reconcile import run as legacy_run
 
 
 def _now() -> str:
-    return datetime.now().astimezone().isoformat(timespec="minutes")
+    return business_now()
 
 
 def _state_from_record(record: dict[str, Any]) -> dict[str, Any]:

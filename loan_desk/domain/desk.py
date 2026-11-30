@@ -7,10 +7,17 @@ from __future__ import annotations
 import copy
 import csv
 import io
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from ._base import DomainError
+
+BUSINESS_TZ = timezone(timedelta(hours=8))
+
+
+def business_now() -> str:
+    """产品是北京时间单机台单；naive 输入和默认时间都按 +08:00 解释。"""
+    return datetime.now(BUSINESS_TZ).isoformat(timespec="minutes")
 
 ASSET_STATUS_LABELS = {
     "available": "可借",
@@ -57,7 +64,9 @@ def _datetime(value: Any, label: str, *, required: bool = True) -> str:
     except ValueError as exc:
         raise DomainError(f"{label}必须是 ISO 时间：{text}") from exc
     if parsed.tzinfo is None:
-        parsed = parsed.astimezone()
+        parsed = parsed.replace(tzinfo=BUSINESS_TZ)
+    else:
+        parsed = parsed.astimezone(BUSINESS_TZ)
     return parsed.isoformat(timespec="minutes")
 
 
@@ -204,7 +213,7 @@ def empty_state(desk_date: str = "") -> dict[str, Any]:
     return {
         "desk_date": day,
         "site": "南门工具库",
-        "as_of": datetime.now().astimezone().isoformat(timespec="minutes"),
+        "as_of": business_now(),
         "assets": [],
         "reservations": [],
         "loans": [],

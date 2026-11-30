@@ -67,7 +67,7 @@ uv run pytest --cov=loan_desk --cov-report=term-missing
 uv run alembic upgrade head
 ```
 
-本机 v0.1.3 实跑：`36 passed`；行覆盖率 80%（`coverage.xml` 已在仓内生成，`tests/` 含领域、事务、并发、HTTP、AI 模拟与旧记录兼容）。CI 在 Python 3.12 上执行 `uv sync --locked`、ruff、pytest、JUnit 计数与 Alembic 升级；同提交证据见 `assets/evidence/v0.1.3/`。
+本机 v0.1.3 实跑：`37 passed`；行覆盖率 80.04%（覆盖率报告见 `assets/evidence/v0.1.3/coverage.xml`，`tests/` 含领域、事务、并发、HTTP、AI 模拟与旧记录兼容）。CI 在 Python 3.12 上执行 `uv sync --locked`、ruff、pytest、JUnit 计数与 Alembic 升级；同提交证据见 `assets/evidence/v0.1.3/`。
 
 技术栈：FastAPI + Jinja + SQLite + SQLAlchemy + Alembic + Pydantic + Typer，Python ≥3.10。分层为 `domain/`（纯规则）、`app/`（用例）、`ports/`（契约）、`adapters/`（SQLite / 模型 API）、`iface/`（Web / CLI / 配置）。Web、CLI、测试、导出共用 `domain/desk.py` 的计算。
 

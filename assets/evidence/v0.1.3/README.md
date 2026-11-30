@@ -7,8 +7,8 @@
 | 文件 | 内容 |
 | --- | --- |
 | `test-summary.txt` | 本机 ruff / pytest / 覆盖率摘要 |
-| `pytest.xml` | 36 个用例的 JUnit 结果 |
-| `coverage.xml` | 行覆盖率 1131 / 1414 = 79.99% |
+| `pytest.xml` | 37 个用例的 JUnit 结果 |
+| `coverage.xml` | 行覆盖率 1135 / 1418 = 80.04% |
 | `pdf-check.txt` | A4 PDF 页数、七列、缺件 USB 行、无 Jinja 方法泄漏 |
 | `ui-checks.json` | 19 张截图的横向溢出 / 图片加载 / H1 检查 |
 | `ui-evidence.json` | 截图、接口状态、控制台错误、导出记录与边界 |
@@ -21,8 +21,8 @@
 ## 本地结果
 
 - `ruff check .`：All checks passed。
-- `pytest`：36 collected / 36 passed / 0 failed / 0 errors。
-- coverage：80.00%（1132 / 1415 statements；CI 阈值 75%）。
+- `pytest`：37 collected / 37 passed / 0 failed / 0 errors。
+- coverage：80.04%（1135 / 1418 statements；CI 阈值 75%）。
 - UI：19 张截图，0 横向溢出、0 破图、0 控制台错误；`/`、台单、设备、借出、借还单均 200，未知台单 404。
 - PDF：1 页；表头七列（编号 / 设备 / 状态 / 借用人 / 借出 / 应还 / 配件核对）；含 `USB 线` 缺件行；无 `built-in method` 泄漏。
 - 导出：`sample-receipt.csv` 486 B、`sample-receipt.md` 1665 B、`sample-queue.csv` 508 B、`sample-assets.csv` 509 B，均来自实际 HTTP 响应；`LN-001` 导出状态为「已逾期」。
