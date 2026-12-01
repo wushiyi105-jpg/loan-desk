@@ -96,7 +96,7 @@ uv run alembic upgrade head
 
 ## 作者
 
-小米 · GitHub [@wushiyi105-jpg](https://github.com/wushiyi105-jpg) · 17612850106
+Candice Urbanova · 邮箱 CandiceUrbanova@outlook.com
 
 v0.1.4 仅修正署名、联系方式和版本元数据；业务逻辑与 v0.1.3 相同，原有截图继续作为界面证据。
 
