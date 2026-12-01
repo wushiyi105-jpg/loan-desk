@@ -19,7 +19,7 @@ def revision(client, record_id: str) -> int:
 def test_landing_and_workbench_pages_render(client):
     landing = client.get("/")
     assert landing.status_code == 200
-    for text in ["今日借还台", "6 台设备", "预约冲突", "一页借还单", "作者 shiyi"]:
+    for text in ["今日借还台", "6 台设备", "预约冲突", "一页借还单", "作者 小米"]:
         assert text in landing.text
     workbench = client.get("/app")
     assert workbench.status_code == 200

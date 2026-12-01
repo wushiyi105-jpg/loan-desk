@@ -1,11 +1,11 @@
 [project]
 name = "loan-desk"
-version = "0.1.3"
+version = "0.1.4"
 description = "共享设备借还台：预约空档、交接签收、归还核对缺件并导出一页借还单。"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
-authors = [{name = "shiyi"}]
+authors = [{name = "小米"}]
 dependencies = [
   "fastapi>=0.115,<1",
   "uvicorn>=0.30,<1",
