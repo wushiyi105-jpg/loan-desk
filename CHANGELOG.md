@@ -1,5 +1,13 @@
 # 变更记录
 
+## 0.1.5 · 2026-12-01
+
+- 包级 mypy 加入 dev 依赖和 CI：`uv run mypy loan_desk`，修复 `PRODUCT` 窄类型、设置/状态字典和上传字段注解，0 问题。
+- 设置页保存改为 `POST /app/settings` 返回 `303 /app/settings?saved=1`；`GET /app/settings` 接收 `saved`，保存后显示提示，去查询串刷新后提示消失但称呼/单位保留。
+- 新增 `LOAN_DESK_SETTINGS`，截图和测试可指向隔离设置文件；默认仍是 `data/settings.json`。
+- 新增设置页保存/刷新回归测试；业务逻辑、数据库迁移和导出格式未变，旧 v0.1.3 截图与产物继续有效。
+- 发布证据：4 张同提交 Edge 截图、UI 检查 JSON、测试/覆盖率/ruff/mypy 日志与证据包，见 `docs/RELEASE-EVIDENCE-v0.1.5.md`。
+
 ## 0.1.4 · 2026-12-01
 
 - 署名补丁：按 `signature-map.md` 将作者从 `shiyi` 修正为 `小米`，联系方式改为 `17612850106`。

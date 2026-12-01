@@ -7,6 +7,7 @@
   <h1>先确认称呼和单位。</h1>
   <p class="lede">这些设置只保存在本机 data/settings.json；模型 Key 单独加密，不写进这个文件的可读字段。</p>
 </section>
+{% if saved %}<p class="notice" role="status">设置已保存；刷新后仍会保留当前称呼和单位。</p>{% endif %}
 <section class="grid two">
   <article class="card">
     <h2>工作资料</h2>

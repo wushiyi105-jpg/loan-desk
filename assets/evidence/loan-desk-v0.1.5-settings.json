@@ -1,0 +1,68 @@
+{
+  "generated_at": "2026-12-01T22:17:04+08:00",
+  "base_url": "http://127.0.0.1:8796",
+  "product_version": "0.1.5",
+  "checks": {
+    "initial_default_name": true,
+    "initial_default_unit": true,
+    "initial_no_notice": true,
+    "saved_redirect": true,
+    "saved_notice_visible": true,
+    "saved_name": true,
+    "saved_unit": true,
+    "refreshed_url_has_no_query": true,
+    "refreshed_no_notice": true,
+    "refreshed_name_retained": true,
+    "refreshed_unit_retained": true,
+    "mobile_saved_redirect": true,
+    "mobile_notice_visible": true,
+    "mobile_name": true,
+    "mobile_unit": true
+  },
+  "shots": [
+    {
+      "name": "settings-1280",
+      "file": "assets/shots/loan-desk-v0.1.5-settings-1280.png",
+      "width": 1280,
+      "height": 900,
+      "scroll_width": 1280,
+      "client_width": 1280,
+      "no_horizontal_overflow": true,
+      "bytes": 49552,
+      "sha256": "b18780650bedba3587cb6a64a80491186b3734d7d67aff8edcaed362abf05c55"
+    },
+    {
+      "name": "settings-saved-1280",
+      "file": "assets/shots/loan-desk-v0.1.5-settings-saved-1280.png",
+      "width": 1280,
+      "height": 900,
+      "scroll_width": 1280,
+      "client_width": 1280,
+      "no_horizontal_overflow": true,
+      "bytes": 52482,
+      "sha256": "c41346ad2b709d056cbe46f269c56ae7417598aa8b3da58110589101dd479187"
+    },
+    {
+      "name": "settings-refreshed-1280",
+      "file": "assets/shots/loan-desk-v0.1.5-settings-refreshed-1280.png",
+      "width": 1280,
+      "height": 900,
+      "scroll_width": 1280,
+      "client_width": 1280,
+      "no_horizontal_overflow": true,
+      "bytes": 49422,
+      "sha256": "df7e59e5fcdddd5ec4f6c72a1960dea2cbfb6df53fee4032cae5f77c73801276"
+    },
+    {
+      "name": "settings-saved-390",
+      "file": "assets/shots/loan-desk-v0.1.5-settings-saved-390.png",
+      "width": 390,
+      "height": 991,
+      "scroll_width": 390,
+      "client_width": 390,
+      "no_horizontal_overflow": true,
+      "bytes": 44620,
+      "sha256": "9bcf81d21ce6f8d2ad8b2ce66ab64d4f6c5da086705d106656bfb0d58252be1a"
+    }
+  ]
+}

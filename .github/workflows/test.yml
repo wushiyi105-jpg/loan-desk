@@ -13,6 +13,8 @@ jobs:
           python-version: "3.12"
       - run: uv sync --locked
       - run: uv run ruff check .
+      - name: Package mypy
+        run: uv run mypy loan_desk
       - name: pytest with coverage and JUnit
         run: |
           set -o pipefail

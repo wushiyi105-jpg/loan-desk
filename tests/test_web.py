@@ -215,3 +215,25 @@ def test_help_and_settings_do_not_leak_secret(client, isolated_settings):
     ai_page = client.get("/app/settings/ai")
     assert "sk-secret-1234" not in ai_page.text
     assert "1234" in ai_page.text
+
+
+def test_settings_save_redirect_and_refresh_keep_values(client):
+    initial = client.get("/app/settings")
+    assert initial.status_code == 200
+    assert "设置已保存" not in initial.text
+
+    saved = client.post("/app/settings", data={"display_name": "罗师傅", "unit": "间"}, follow_redirects=False)
+    assert saved.status_code == 303
+    assert saved.headers["location"] == "/app/settings?saved=1"
+
+    page = client.get(saved.headers["location"])
+    assert page.status_code == 200
+    assert "设置已保存；刷新后仍会保留当前称呼和单位。" in page.text
+    assert 'value="罗师傅"' in page.text
+    assert 'value="间"' in page.text
+
+    refreshed = client.get("/app/settings")
+    assert refreshed.status_code == 200
+    assert "设置已保存" not in refreshed.text
+    assert 'value="罗师傅"' in refreshed.text
+    assert 'value="间"' in refreshed.text

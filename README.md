@@ -6,7 +6,7 @@
 
 Loan Desk 把共享工具库的一天放在一张台单上：设备档案 → 预约空档 → 交接签收 → 归还配件核对 → 缺件复核 → 一页借还单。它不是通用表单，也不是「采购单对账」，而是社团、教研室、门店后勤每天真的会用到的一张借还台。
 
-## v0.1.4 能完成的一条真流程
+## v0.1.5 能完成的一条真流程
 
 样例台单直接内置 6 台设备、每台 3 件配件、8 条预约、4 笔借出记录，打开即可跑：
 
@@ -27,7 +27,7 @@ uv run python -m loan_desk demo
 uv run python -m loan_desk web --port 8000
 ```
 
-打开 `http://127.0.0.1:8000`。数据库默认 `data/loan-desk.db`，可用环境变量 `LOAN_DESK_DB` 覆盖；模型 Key 只在 `data/settings.json` 的 Fernet 密文字段中保存。
+打开 `http://127.0.0.1:8000`。数据库默认 `data/loan-desk.db`，可用环境变量 `LOAN_DESK_DB` 覆盖；设置默认 `data/settings.json`，可用 `LOAN_DESK_SETTINGS` 指向隔离文件；模型 Key 只在设置文件的 Fernet 密文字段中保存。
 
 ## 页面
 
@@ -67,7 +67,9 @@ uv run pytest --cov=loan_desk --cov-report=term-missing
 uv run alembic upgrade head
 ```
 
-本机 v0.1.3 实跑：`37 passed`；行覆盖率 80.04%（覆盖率报告见 `assets/evidence/v0.1.3/coverage.xml`，`tests/` 含领域、事务、并发、HTTP、AI 模拟与旧记录兼容）。CI 在 Python 3.12 上执行 `uv sync --locked`、ruff、pytest、JUnit 计数与 Alembic 升级；同提交证据见 `assets/evidence/v0.1.3/`。
+本机 v0.1.5 补件实跑：`38 passed`，行覆盖率 80.56%（本次证据 `assets/evidence/loan-desk-v0.1.5-coverage.xml`）；包级 `uv run mypy loan_desk` 20 个源文件 0 问题，ruff 通过。CI 在 Python 3.12 上执行 `uv sync --locked`、ruff、`Package mypy`、pytest、JUnit 计数与 Alembic 升级；同提交证据见 `assets/evidence/`。
+
+v0.1.5 只补工程与设置页证据：`LOAN_DESK_SETTINGS` 隔离设置文件，设置页保存 303 到 `?saved=1`，刷新后提示消失但称呼/单位保留；设备借还业务、数据库迁移和导出格式未变。v0.1.3 的 19 张 1440/390 截图、A4 PDF、MP4/GIF 和 4 份真实导出继续有效。
 
 技术栈：FastAPI + Jinja + SQLite + SQLAlchemy + Alembic + Pydantic + Typer，Python ≥3.10。分层为 `domain/`（纯规则）、`app/`（用例）、`ports/`（契约）、`adapters/`（SQLite / 模型 API）、`iface/`（Web / CLI / 配置）。Web、CLI、测试、导出共用 `domain/desk.py` 的计算。
 
@@ -96,8 +98,8 @@ uv run alembic upgrade head
 
 ## 作者
 
-Candice Urbanova · 邮箱 CandiceUrbanova@outlook.com
+小米 · GitHub [@wushiyi105-jpg](https://github.com/wushiyi105-jpg) · 17612850106
 
-v0.1.4 仅修正署名、联系方式和版本元数据；业务逻辑与 v0.1.3 相同，原有截图继续作为界面证据。
+v0.1.5 补包级 mypy CI 与设置页保存/刷新证据；v0.1.4 修正署名、联系方式和版本元数据，业务逻辑与 v0.1.3 相同，原有截图继续作为界面证据。
 
 MIT License.

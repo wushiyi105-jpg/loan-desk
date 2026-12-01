@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import io
+import os
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
@@ -35,7 +36,7 @@ from loan_desk.iface.settings_store import SettingsError, SettingsStore
 from loan_desk.ports.model_client import ModelClient, ModelError
 
 ROOT = Path(__file__).resolve().parents[2]
-SETTINGS_PATH = ROOT / "data" / "settings.json"
+SETTINGS_PATH = Path(os.getenv("LOAN_DESK_SETTINGS", str(ROOT / "data" / "settings.json")))
 SLUG = PRODUCT.get("slug") or "loan-desk"
 settings_store = SettingsStore(SETTINGS_PATH)
 TEMPLATES = Jinja2Templates(directory=str(ROOT / "templates"))
@@ -645,14 +646,16 @@ def me(request: Request):
 
 
 @app.get("/app/settings")
-def settings_page(request: Request):
-    return _render_templates(request, "settings.html", {"p": PRODUCT, "settings": load_settings(), "ai": settings_store.ai_view()})
+def settings_page(request: Request, saved: int = 0):
+    return _render_templates(request, "settings.html", {
+        "p": PRODUCT, "settings": load_settings(), "ai": settings_store.ai_view(), "saved": bool(saved),
+    })
 
 
 @app.post("/app/settings")
 def save_profile(display_name: str = Form("林师傅"), unit: str = Form("件")):
     save_settings(display_name, unit)
-    return RedirectResponse("/app/settings", status_code=303)
+    return RedirectResponse("/app/settings?saved=1", status_code=303)
 
 
 @app.get("/app/settings/ai")

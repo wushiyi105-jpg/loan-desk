@@ -1,6 +1,19 @@
-# UI 证据 · v0.1.3
+# UI 证据 · v0.1.5
 
-2026-11-30。由 `scripts/capture_ui.py` 驱动 Playwright + Microsoft Edge（headless），对本机 `127.0.0.1:8013` 的真实服务截取；不是效果图，也不是旧版基线。
+## v0.1.5 设置页保存 / 刷新（2026-12-01）
+
+由 `scripts/capture_settings_v015.py` 驱动 Playwright + Microsoft Edge（headless），对 `127.0.0.1:8796` 的真实服务截取，使用 `LOAN_DESK_SETTINGS=data/settings-v015-evidence.json` 隔离设置文件和独立证据库；不是效果图。
+
+| 文件 | 视口 | 状态 | scrollWidth/clientWidth |
+| --- | ---: | --- | --- |
+| `assets/shots/loan-desk-v0.1.5-settings-1280.png` | 1280×900 | 初始「林师傅 / 件」，无保存提示 | 1280/1280 |
+| `assets/shots/loan-desk-v0.1.5-settings-saved-1280.png` | 1280×900 | POST 303 到 `?saved=1`，显示设置已保存，值为「罗师傅 / 间」 | 1280/1280 |
+| `assets/shots/loan-desk-v0.1.5-settings-refreshed-1280.png` | 1280×900 | 去查询串刷新，提示消失，值保留 | 1280/1280 |
+| `assets/shots/loan-desk-v0.1.5-settings-saved-390.png` | 390×991 | 手机保存后提示、称呼和单位单列可见 | 390/390 |
+
+`assets/evidence/loan-desk-v0.1.5-settings.json` 的 15 项检查全为 true：初始默认值、初始无提示、保存 303、提示可见、保存值、刷新无查询串、刷新无提示、刷新值保留、手机保存跳转/提示/称呼/单位；4 张截图均 `scrollWidth <= clientWidth`。
+
+## v0.1.3 历史证据（2026-11-30）
 
 ## 截图
 
