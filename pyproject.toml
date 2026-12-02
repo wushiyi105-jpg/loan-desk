@@ -1,6 +1,6 @@
 [project]
 name = "loan-desk"
-version = "0.1.5"
+version = "0.1.6"
 description = "共享设备借还台：预约空档、交接签收、归还核对缺件并导出一页借还单。"
 readme = "README.md"
 requires-python = ">=3.10"

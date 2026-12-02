@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}复核前确认 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell narrow review-shell">
+  <a class="backlink" href="/app/desks/{{ rec.id }}">← 返回今日借还台</a>
+  <section class="review-hero">
+    <div>
+      <span class="eyebrow">AI 复核 · 发送范围确认</span>
+      <h1>复核前确认</h1>
+      <p class="deck">这次复核只读取今天的设备状态、借出单和领域层校验，不会改台单、借出、归还或关闭缺件。先看清会发送什么，再开始。</p>
+      <div class="review-facts">
+        <span>{{ rec.result.title }}</span>
+        <span>revision {{ revision }}</span>
+        <span>{{ rec.result.summary }}</span>
+      </div>
+    </div>
+  </section>
+
+  {% if error %}<div class="alert standalone">{{ error }}</div>{% endif %}
+
+  <section class="pad review-consent-panel">
+    <div class="section-head">
+      <div><span class="eyebrow">发送范围</span><h2>只发设备与借出状态，不发借用人资料</h2></div>
+      <span class="revision">模型 Key 不会进入请求</span>
+    </div>
+    <div class="consent-grid">
+      <div class="review-card">
+        <h3>会发送</h3>
+        <ul class="bullet">
+          <li>台单日期、设备数、待交接/借用中/逾期/待核对/冲突数量</li>
+          <li>设备编号、名称、分类、位置、状态、配件清单和预约时段</li>
+          <li>借出单号、设备、应还时间、配件应还/实还和缺件数量</li>
+          <li>只读工具返回的摘要</li>
+        </ul>
+      </div>
+      <div class="review-card muted-card">
+        <h3>不会发送</h3>
+        <ul class="bullet">
+          <li>借用人姓名、社团名称、联系方式和用途</li>
+          <li>自由文本备注原文、照片、上传文件和扫码原文</li>
+          <li>模型 Base URL、模型名、Key、设置文件、服务器路径和原始表单</li>
+        </ul>
+      </div>
+    </div>
+    <div class="review-boundary">
+      <b>边界：</b>只依据本机今日借还台账和领域层校验结果，不验证设备实际位置、配件真实数量、扫码结果、现场照片或借用人身份；复核不会自动借出、归还或关闭缺件。
+    </div>
+    <form method="post" action="/app/desks/{{ rec.id }}/review" class="review-consent-form">
+      <input type="hidden" name="base_revision" value="{{ revision }}">
+      <label class="checkline"><input type="checkbox" name="confirm_send" value="yes" required> 我已核对发送范围，同意把上述设备与借出结果发送给模型。</label>
+      <div class="actionline">
+        <button class="btn" type="submit">开始 AI 复核</button>
+        <a class="btn ghost" href="/app/desks/{{ rec.id }}">先不复核</a>
+      </div>
+    </form>
+  </section>
+</main>
+{% endblock %}

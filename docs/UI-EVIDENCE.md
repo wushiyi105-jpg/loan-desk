@@ -1,4 +1,20 @@
-# UI 证据 · v0.1.5
+# UI 证据 · v0.1.6
+
+## v0.1.6 AI 借还复核（2026-12-02）
+
+| 截图 | 尺寸 | 页面状态 | scrollWidth / clientWidth |
+| --- | --- | --- | --- |
+| `assets/shots/loan-desk-v0.1.6-desk-1280.png` | 1280×1603 | 样例台单，右上角有「AI 复核今日借还」 | 1280/1280 |
+| `assets/shots/loan-desk-v0.1.6-review-consent-1280.png` | 1280×900 | 发送范围确认，会发送 / 不会发送两栏 | 1280/1280 |
+| `assets/shots/loan-desk-v0.1.6-review-1280.png` | 1280×2170 | 高风险判断、解释、5 步工具轨迹、可编辑备忘录 | 1280/1280 |
+| `assets/shots/loan-desk-v0.1.6-review-saved-1280.png` | 1280×2225 | 保存后 `?saved=1`，提示「交接班备忘录已保存」 | 1280/1280 |
+| `assets/shots/loan-desk-v0.1.6-review-conflict-409-1280.png` | 1280×2225 | 旧页面保存 409，保留「旧页面这次编辑不能丢」 | 1280/1280 |
+| `assets/shots/loan-desk-v0.1.6-review-recovered-1280.png` | 1280×2225 | 冲突后 revision 2 再次保存成功 | 1280/1280 |
+| `assets/shots/loan-desk-v0.1.6-review-390.png` | 390×3449 | 手机端判断、引用、工具卡片、备忘录、侧栏单列 | 390/390 |
+
+`assets/evidence/loan-desk-v0.1.6-review-ui.json` 的 22 项布尔检查全为 true：模型已配置、台单有 AI 入口、确认页与发送范围可见、高风险、判断 / 解释 / 工具轨迹 / 备忘录可见、`attention_loans` / `loan_context` / `handover_basis` 出现、5 步轨迹、待处理提示、保存提示与正文、旧页 409、输入保留、可直接再次保存、当前 revision 2、恢复保存、手机待处理提示、手机 5 张工具卡、Markdown 导出正文与引用。7 张截图均 `scrollWidth <= clientWidth`。
+
+导出文件 `assets/evidence/loan-desk-v0.1.6-review.md`，2,903 bytes，SHA-256 `68468b94fd16ae24e62339bdac2b1efc1dc6ce977a37bb6d5bd91bc8f116dd60`，包含编辑后的「旧页面这次编辑不能丢」和 `loan:LN-002.missing_items` 引用。
 
 ## v0.1.5 设置页保存 / 刷新（2026-12-01）
 

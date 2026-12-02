@@ -105,6 +105,40 @@ class SqlStore:
         finally:
             conn.close()
 
+    def update_fields(
+        self,
+        record_id: str,
+        fields: dict[str, Any],
+        result: dict[str, Any],
+        status: str,
+        expected_revision: int | None = None,
+    ) -> int:
+        """更新非台单记录（如 AI 复核备忘录），仍按 revision 拒绝旧页面覆盖。"""
+        conn = sqlite3.connect(str(DB_PATH), timeout=8, isolation_level=None)
+        try:
+            conn.row_factory = sqlite3.Row
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT fields FROM records WHERE id = ?", (record_id,)).fetchone()
+            if row is None:
+                conn.rollback()
+                raise KeyError(record_id)
+            current_fields = json.loads(row["fields"])
+            current = int(current_fields.get("revision", 0))
+            if expected_revision is not None and current != expected_revision:
+                conn.rollback()
+                raise RevisionConflict(current)
+            next_fields = dict(fields)
+            next_fields["revision"] = current + 1
+            conn.execute(
+                "UPDATE records SET status = ?, fields = ?, result = ?, updated_at = ? WHERE id = ?",
+                (status, json.dumps(next_fields, ensure_ascii=False), json.dumps(result, ensure_ascii=False),
+                 datetime.now(timezone.utc).isoformat(), record_id),
+            )
+            conn.commit()
+            return current + 1
+        finally:
+            conn.close()
+
     def list(self, kind: str, limit: int = 20) -> list[dict[str, Any]]:
         with SessionLocal() as db:
             rows = db.scalars(select(Record).where(Record.kind == kind).order_by(Record.created_at.desc()).limit(limit)).all()

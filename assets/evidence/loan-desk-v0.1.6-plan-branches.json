@@ -1,0 +1,64 @@
+{
+  "version": "v0.1.6",
+  "generated_at": "2026-12-02T02:30:08.857731+00:00",
+  "decision_source": "local deterministic decision class; not a language model",
+  "cases": [
+    {
+      "name": "有逾期/缺件/预约冲突",
+      "record_id": "3dea456b950e",
+      "counts": {
+        "assets": 6,
+        "available": 1,
+        "handover": 2,
+        "active": 3,
+        "out": 2,
+        "overdue": 1,
+        "pending": 1,
+        "due_soon": 0,
+        "conflicts": 1,
+        "attention_loans": 2
+      },
+      "severity": "high",
+      "severity_label": "高风险",
+      "tools": [
+        "desk_context",
+        "attention_loans",
+        "loan_context",
+        "handover_basis",
+        "finish"
+      ],
+      "stop_reason": "finished",
+      "tool_step_count": 5,
+      "memo_has_pending": true,
+      "memo_excerpt": "## 当前状态\n\n6 台设备，1 台待核对，1 台逾期，1 组冲突。\n\n## 需要先处理\n\n- LN-002 缺 USB 线。\n- LN-001 逾期。\n\n## 交接给下一班\n\n- 现场点数后再关闭缺件。\n\n## 边界\n\n不代替现场确认。\n\n待处理：LN-002 REC-0906 缺件待核对（USB 线 应还 1 实还 0 缺 1）；LN-001 TRI-1180 已逾期；1 组预约冲突待取消一条。处理前不要把台单当作已清台。\n\n复核边界：只依据本机今日借还台账和领域层校验结果，不验证设备实际位置、配件真实数量、扫",
+      "markdown_bytes": 2351
+    },
+    {
+      "name": "空白台单",
+      "record_id": "1267dd876f81",
+      "counts": {
+        "assets": 0,
+        "available": 0,
+        "handover": 0,
+        "active": 0,
+        "out": 0,
+        "overdue": 0,
+        "pending": 0,
+        "due_soon": 0,
+        "conflicts": 0,
+        "attention_loans": 0
+      },
+      "severity": "none",
+      "severity_label": "无风险",
+      "tools": [
+        "desk_context",
+        "finish"
+      ],
+      "stop_reason": "finished",
+      "tool_step_count": 2,
+      "memo_has_pending": false,
+      "memo_excerpt": "## 当前状态\n\n空台单，没有未归还借出。\n\n## 需要先处理\n\n无。\n\n## 交接给下一班\n\n等待下一次借还。\n\n## 边界\n\n不代替现场确认。\n\n复核边界：只依据本机今日借还台账和领域层校验结果，不验证设备实际位置、配件真实数量、扫码结果、现场照片或借用人身份。",
+      "markdown_bytes": 1403
+    }
+  ]
+}

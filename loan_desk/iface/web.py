@@ -18,6 +18,7 @@ from fastapi.templating import Jinja2Templates
 from loan_desk.adapters.db import RevisionConflict, init_db, store
 from loan_desk.adapters.model_api import OpenAICompatibleClient
 from loan_desk.app.assistant import generate_draft
+from loan_desk.app.review import ReviewError, review_markdown, run_review
 from loan_desk.app.service import apply_action, create_desk, result_for, state_for
 from loan_desk.domain.desk import (
     BUSINESS_TZ,
@@ -149,6 +150,29 @@ def _loan_context(record: dict[str, Any], loan_id: str, *, error: str = "", noti
 
 def _not_found(request: Request, message: str = "页面或记录不存在"):
     return TEMPLATES.TemplateResponse(request, "not_found.html", {"message": message}, status_code=404)
+
+
+def _load_review(review_id: str) -> dict[str, Any] | None:
+    record = store.get(review_id)
+    if record is None or record["kind"] != "loan-desk-review":
+        return None
+    return record
+
+
+def _review_context(
+    record: dict[str, Any], *, fields: dict[str, Any] | None = None, error: str = "",
+    notice: str = "", saved: bool = False, conflict: bool = False,
+) -> dict[str, Any]:
+    values = dict(fields or record.get("fields") or {})
+    return {
+        "rec": record,
+        "review": values,
+        "revision": int(values.get("revision", 1)),
+        "error": error,
+        "notice": notice,
+        "saved": saved,
+        "conflict": conflict,
+    }
 
 
 def _render_templates(request: Request, name: str, context: dict[str, Any], status_code: int = 200):
@@ -503,6 +527,139 @@ def history(request: Request, record_id: str):
     context = _desk_context(record)
     context["history"] = context["report"]["history"]
     return _render_templates(request, "history.html", context)
+
+
+@app.get("/app/desks/{record_id}/review", response_class=HTMLResponse)
+def review_consent(request: Request, record_id: str):
+    record = _load_desk(record_id)
+    if record is None:
+        return _not_found(request)
+    revision = int((record.get("fields") or {}).get("revision", 1))
+    return _render_templates(request, "review_consent.html", {
+        "rec": record, "revision": revision, "error": request.query_params.get("error", ""),
+    })
+
+
+@app.post("/app/desks/{record_id}/review")
+async def review_start(request: Request, record_id: str):
+    record = _load_desk(record_id)
+    if record is None:
+        return _not_found(request)
+    form = await request.form()
+    revision = int((record.get("fields") or {}).get("revision", 1))
+    if str(form.get("confirm_send") or "") not in {"yes", "on", "1"}:
+        return _render_templates(request, "review_consent.html", {
+            "rec": record, "revision": revision,
+            "error": "请先勾选发送范围确认，再开始 AI 复核。",
+        }, status_code=400)
+    try:
+        expected = int(str(form.get("base_revision") or "0") or 0)
+    except ValueError:
+        return _render_templates(request, "review_consent.html", {
+            "rec": record, "revision": revision, "error": "页面 revision 无效，请刷新后重试。",
+        }, status_code=400)
+    if expected != revision:
+        return _render_templates(request, "desk.html", _desk_context(
+            record, error=f"页面已更新（{revision}），请刷新后再发起复核。",
+        ), status_code=409)
+    try:
+        config = settings_store.ai_config()
+    except SettingsError as exc:
+        return _render_templates(request, "review_consent.html", {
+            "rec": record, "revision": revision, "error": str(exc),
+        }, status_code=400)
+    if config is None:
+        return _render_templates(request, "review_consent.html", {
+            "rec": record, "revision": revision,
+            "error": "尚未保存完整的 Base URL、模型名和 Key；先到模型设置完成配置。",
+        }, status_code=400)
+    try:
+        review = run_review(record, build_model_client(config), config["model"])
+    except (ModelError, ReviewError, SettingsError) as exc:
+        message = exc.message if isinstance(exc, ModelError) else str(exc)
+        return _render_templates(request, "review_consent.html", {
+            "rec": record, "revision": revision, "error": message,
+        }, status_code=400)
+    review_id = uuid4().hex[:12]
+    review["revision"] = 1
+    store.save(
+        "loan-desk-review", "reviewed", review,
+        {
+            "status": "reviewed", "summary": review["summary"],
+            "severity_label": review["severity_label"], "desk_date": review["source"]["desk_date"],
+            "source_record_id": review["source_record_id"],
+        },
+        review_id,
+    )
+    return RedirectResponse(f"/app/reviews/{review_id}", status_code=303)
+
+
+@app.get("/app/reviews/{review_id}.md", response_class=PlainTextResponse)
+def review_md(review_id: str):
+    record = _load_review(review_id)
+    if record is None:
+        return PlainTextResponse("复核记录不存在", status_code=404)
+    return PlainTextResponse(
+        review_markdown(record["fields"]), media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="loan-desk-review-{review_id}.md"'},
+    )
+
+
+@app.get("/app/reviews/{review_id}", response_class=HTMLResponse)
+def review_page(request: Request, review_id: str):
+    record = _load_review(review_id)
+    if record is None:
+        return _not_found(request, "复核记录不存在")
+    return _render_templates(request, "review.html", _review_context(
+        record,
+        notice="交接班备忘录已保存" if request.query_params.get("saved") == "1" else "",
+        saved=request.query_params.get("saved") == "1",
+    ))
+
+
+@app.post("/app/reviews/{review_id}/memo")
+async def review_save_memo(request: Request, review_id: str):
+    record = _load_review(review_id)
+    if record is None:
+        return _not_found(request, "复核记录不存在")
+    form = await request.form()
+    title = str(form.get("memo_title") or "").strip()[:160]
+    body = str(form.get("memo_body") or "").strip()
+    try:
+        expected = int(str(form.get("expected_revision") or "0") or 0)
+    except ValueError:
+        return _render_templates(request, "review.html", _review_context(
+            record, error="页面 revision 无效，请刷新后重试。",
+        ), status_code=400)
+    if not title or not body:
+        return _render_templates(request, "review.html", _review_context(
+            record, error="备忘录标题和正文都不能为空。",
+        ), status_code=400)
+    fields = dict(record.get("fields") or {})
+    memo = dict(fields.get("memo") or {})
+    memo["title"] = title
+    memo["body"] = body[:6000]
+    memo["edited_at"] = datetime.now().astimezone().isoformat()
+    fields["memo"] = memo
+    result = dict(record.get("result") or {})
+    result["memo_title"] = title
+    try:
+        store.update_fields(review_id, fields, result, "reviewed", expected_revision=expected)
+    except RevisionConflict as exc:
+        fresh = _load_review(review_id)
+        if fresh is None:
+            return _not_found(request, "复核记录不存在")
+        fresh_fields = dict(fresh.get("fields") or {})
+        fresh_memo = dict(fresh_fields.get("memo") or {})
+        fresh_memo["title"] = title
+        fresh_memo["body"] = body[:6000]
+        fresh_fields["memo"] = fresh_memo
+        return _render_templates(request, "review.html", _review_context(
+            fresh, fields=fresh_fields,
+            error=f"页面已更新（{exc.current}），本次编辑已保留；可直接再次保存。",
+            conflict=True,
+        ), status_code=409)
+    return RedirectResponse(f"/app/reviews/{review_id}?saved=1", status_code=303)
 
 
 @app.get("/app/desks/{record_id}/receipt.csv", response_class=PlainTextResponse)

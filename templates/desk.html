@@ -13,7 +13,8 @@
       <div class="hero-facts"><span>计算时间 {{ report.as_of_label }}</span><span>revision {{ revision }}</span><span>{{ report.asset_count }} 台设备</span></div>
     </div>
     <div class="session-actions">
-      <a class="btn" href="/app/desks/{{ rec.id }}/receipt">打印借还单</a>
+      <a class="btn" href="/app/desks/{{ rec.id }}/review">AI 复核今日借还</a>
+      <a class="btn ghost" href="/app/desks/{{ rec.id }}/receipt">打印借还单</a>
       <a class="btn ghost" href="/app/desks/{{ rec.id }}/receipt.csv">导出 CSV</a>
       <a class="btn ghost" href="/app/desks/{{ rec.id }}/receipt.md">导出 Markdown</a>
     </div>
