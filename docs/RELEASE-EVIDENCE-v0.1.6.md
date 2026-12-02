@@ -15,6 +15,7 @@
 | --- | --- | --- | --- |
 | master `7e18fcd` | `46796085229` | `143170414048` | success |
 | tag `v0.1.6` | `46796222510` | `143170857490` | success |
+| post-release docs `cad063f` | `46796552429` | — | success |
 
 CI 在 Python 3.12 执行 `uv sync --locked`、ruff、`Package mypy`、pytest、JUnit 计数和 Alembic 升级。
 
