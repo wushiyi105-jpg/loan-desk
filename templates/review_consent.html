@@ -48,7 +48,7 @@
     </div>
     <form method="post" action="/app/desks/{{ rec.id }}/review" class="review-consent-form">
       <input type="hidden" name="base_revision" value="{{ revision }}">
-      <label class="checkline"><input type="checkbox" name="confirm_send" value="yes" required> 我已核对发送范围，同意把上述设备与借出结果发送给模型。</label>
+      <label class="checkline"><input type="hidden" name="config_fingerprint" value="{{ config_fingerprint() }}"><input type="checkbox" name="confirm_send" value="yes" required> 我已核对发送范围，同意把上述设备与借出结果发送给模型。</label>
       <div class="actionline">
         <button class="btn" type="submit">开始 AI 复核</button>
         <a class="btn ghost" href="/app/desks/{{ rec.id }}">先不复核</a>

@@ -4,11 +4,12 @@
 可借空档、归还缺件和 revision 由领域层计算；工具不接受任意路径、SQL
 或未登记的设备/借出单。
 """
+
 from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from typing import Any, Literal
+from typing import Any, Callable, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -17,10 +18,7 @@ from loan_desk.ports.model_client import ModelClient, ModelError
 
 MAX_STEPS = 5
 MAX_TEXT = 6000
-LIMITS = (
-    "只依据本机今日借还台账和领域层校验结果，不验证设备实际位置、配件真实数量、"
-    "扫码结果、现场照片或借用人身份。"
-)
+LIMITS = "只依据本机今日借还台账和领域层校验结果，不验证设备实际位置、配件真实数量、扫码结果、现场照片或借用人身份。"
 ALLOWED_TOOLS = {
     "desk_context": "读取今日设备数、待交接/借用中/逾期/待核对/冲突数量和摘要；无参数。",
     "attention_loans": "读取需要跟进的逾期、缺件待核对、临近应还借出单和预约冲突；无参数。",
@@ -30,13 +28,29 @@ ALLOWED_TOOLS = {
     "finish": "资料足够时结束规划；无参数。",
 }
 LOAN_FIELDS = {
-    "status", "status_label", "overdue", "due_label", "checked_out_label", "returned_label",
-    "missing_count", "missing_items", "kit_total", "kit_returned", "can_return", "can_resolve",
+    "status",
+    "status_label",
+    "overdue",
+    "due_label",
+    "checked_out_label",
+    "returned_label",
+    "missing_count",
+    "missing_items",
+    "kit_total",
+    "kit_returned",
+    "can_return",
+    "can_resolve",
     "attention_reason",
 }
 ASSET_FIELDS = {
-    "status", "status_label", "kit_count", "active_loan_id", "missing_count", "reservation_count",
-    "conflict", "location",
+    "status",
+    "status_label",
+    "kit_count",
+    "active_loan_id",
+    "missing_count",
+    "reservation_count",
+    "conflict",
+    "location",
 }
 
 
@@ -118,42 +132,46 @@ def _loan_rows(report: dict[str, Any]) -> list[dict[str, Any]]:
             reason = "两小时内应还"
         else:
             reason = ""
-        rows.append({
-            "loan_id": _text(loan.get("id"), 40),
-            "asset_id": _text(loan.get("asset_id"), 40),
-            "asset_code": _text(loan.get("asset_code"), 40),
-            "asset_name": _text(loan.get("asset_name"), 80),
-            "status": _text(loan.get("status"), 20),
-            "status_label": _text(loan.get("status_label"), 40),
-            "overdue": bool(loan.get("overdue")),
-            "due_label": _text(loan.get("due_label"), 40),
-            "checked_out_label": _text(loan.get("checked_out_label"), 40),
-            "returned_label": _text(loan.get("returned_label"), 40),
-            "missing_count": int(loan.get("missing_count") or 0),
-            "missing_items": _missing_items(loan.get("missing")),
-            "kit_total": int(loan.get("kit_total") or 0),
-            "kit_returned": int(loan.get("kit_returned") or 0),
-            "can_return": bool(loan.get("can_return")),
-            "can_resolve": bool(loan.get("can_resolve")),
-            "attention_reason": reason,
-            "attention": bool(reason),
-            "kit": [
-                {
-                    "name": _text(item.get("name"), 80),
-                    "qty": int(item.get("qty") or 0),
-                    "returned_qty": int(item.get("returned_qty") or 0),
-                }
-                for item in loan.get("kit", []) if isinstance(item, dict)
-            ],
-            "checks": [
-                {
-                    "phase": _text(check.get("phase"), 20),
-                    "at": _text(check.get("at"), 40),
-                    "result": _text(check.get("result"), 20),
-                }
-                for check in loan.get("checks", []) if isinstance(check, dict)
-            ],
-        })
+        rows.append(
+            {
+                "loan_id": _text(loan.get("id"), 40),
+                "asset_id": _text(loan.get("asset_id"), 40),
+                "asset_code": _text(loan.get("asset_code"), 40),
+                "asset_name": _text(loan.get("asset_name"), 80),
+                "status": _text(loan.get("status"), 20),
+                "status_label": _text(loan.get("status_label"), 40),
+                "overdue": bool(loan.get("overdue")),
+                "due_label": _text(loan.get("due_label"), 40),
+                "checked_out_label": _text(loan.get("checked_out_label"), 40),
+                "returned_label": _text(loan.get("returned_label"), 40),
+                "missing_count": int(loan.get("missing_count") or 0),
+                "missing_items": _missing_items(loan.get("missing")),
+                "kit_total": int(loan.get("kit_total") or 0),
+                "kit_returned": int(loan.get("kit_returned") or 0),
+                "can_return": bool(loan.get("can_return")),
+                "can_resolve": bool(loan.get("can_resolve")),
+                "attention_reason": reason,
+                "attention": bool(reason),
+                "kit": [
+                    {
+                        "name": _text(item.get("name"), 80),
+                        "qty": int(item.get("qty") or 0),
+                        "returned_qty": int(item.get("returned_qty") or 0),
+                    }
+                    for item in loan.get("kit", [])
+                    if isinstance(item, dict)
+                ],
+                "checks": [
+                    {
+                        "phase": _text(check.get("phase"), 20),
+                        "at": _text(check.get("at"), 40),
+                        "result": _text(check.get("result"), 20),
+                    }
+                    for check in loan.get("checks", [])
+                    if isinstance(check, dict)
+                ],
+            }
+        )
     return rows
 
 
@@ -173,26 +191,29 @@ def _reservation_summary(raw: Any) -> dict[str, Any] | None:
 def _asset_rows(report: dict[str, Any]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for asset in report["assets"]:
-        rows.append({
-            "asset_id": _text(asset.get("id"), 40),
-            "code": _text(asset.get("code"), 40),
-            "name": _text(asset.get("name"), 80),
-            "category": _text(asset.get("category"), 40),
-            "location": _text(asset.get("location"), 80),
-            "status": _text(asset.get("status"), 20),
-            "status_label": _text(asset.get("status_label"), 40),
-            "kit": [
-                {"name": _text(item.get("name"), 80), "qty": int(item.get("qty") or 0)}
-                for item in asset.get("kit", []) if isinstance(item, dict)
-            ],
-            "kit_count": int(asset.get("kit_count") or 0),
-            "active_loan_id": _text(asset.get("active_loan_id"), 40),
-            "missing_count": int(asset.get("missing_count") or 0),
-            "reservation_count": int(asset.get("reservation_count") or 0),
-            "current_reservation": _reservation_summary(asset.get("current_reservation")),
-            "next_reservation": _reservation_summary(asset.get("next_reservation")),
-            "conflict": asset.get("status") == "conflict",
-        })
+        rows.append(
+            {
+                "asset_id": _text(asset.get("id"), 40),
+                "code": _text(asset.get("code"), 40),
+                "name": _text(asset.get("name"), 80),
+                "category": _text(asset.get("category"), 40),
+                "location": _text(asset.get("location"), 80),
+                "status": _text(asset.get("status"), 20),
+                "status_label": _text(asset.get("status_label"), 40),
+                "kit": [
+                    {"name": _text(item.get("name"), 80), "qty": int(item.get("qty") or 0)}
+                    for item in asset.get("kit", [])
+                    if isinstance(item, dict)
+                ],
+                "kit_count": int(asset.get("kit_count") or 0),
+                "active_loan_id": _text(asset.get("active_loan_id"), 40),
+                "missing_count": int(asset.get("missing_count") or 0),
+                "reservation_count": int(asset.get("reservation_count") or 0),
+                "current_reservation": _reservation_summary(asset.get("current_reservation")),
+                "next_reservation": _reservation_summary(asset.get("next_reservation")),
+                "conflict": asset.get("status") == "conflict",
+            }
+        )
     return rows
 
 
@@ -201,35 +222,39 @@ def _conflict_rows(report: dict[str, Any]) -> list[dict[str, Any]]:
     for pair in report.get("conflicts", []):
         left = pair.get("left") or {}
         right = pair.get("right") or {}
-        rows.append({
-            "asset_id": _text(pair.get("asset_id"), 40),
-            "asset_code": _text(pair.get("asset_code"), 40),
-            "asset_name": _text(pair.get("asset_name"), 80),
-            "left_reservation_id": _text(left.get("id"), 40),
-            "right_reservation_id": _text(right.get("id"), 40),
-            "left_range": _text(pair.get("left_range"), 40),
-            "right_range": _text(pair.get("right_range"), 40),
-            "summary": (
-                f"{_text(pair.get('asset_code'), 40)} 有两条预约重叠："
-                f"{_text(pair.get('left_range'), 40)} / {_text(pair.get('right_range'), 40)}"
-            ),
-        })
+        rows.append(
+            {
+                "asset_id": _text(pair.get("asset_id"), 40),
+                "asset_code": _text(pair.get("asset_code"), 40),
+                "asset_name": _text(pair.get("asset_name"), 80),
+                "left_reservation_id": _text(left.get("id"), 40),
+                "right_reservation_id": _text(right.get("id"), 40),
+                "left_range": _text(pair.get("left_range"), 40),
+                "right_range": _text(pair.get("right_range"), 40),
+                "summary": (
+                    f"{_text(pair.get('asset_code'), 40)} 有两条预约重叠："
+                    f"{_text(pair.get('left_range'), 40)} / {_text(pair.get('right_range'), 40)}"
+                ),
+            }
+        )
     return rows
 
 
 def _handover_rows(report: dict[str, Any]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for row in report.get("handover", []):
-        rows.append({
-            "asset_id": _text(row.get("asset_id"), 40),
-            "asset_code": _text(row.get("asset_code"), 40),
-            "asset_name": _text(row.get("asset_name"), 80),
-            "reservation_id": _text(row.get("reservation_id"), 40),
-            "start_label": _text(row.get("start_label"), 40),
-            "end_label": _text(row.get("end_label"), 40),
-            "waiting": _text(row.get("waiting"), 40),
-            "blocked": bool(row.get("blocked")),
-        })
+        rows.append(
+            {
+                "asset_id": _text(row.get("asset_id"), 40),
+                "asset_code": _text(row.get("asset_code"), 40),
+                "asset_name": _text(row.get("asset_name"), 80),
+                "reservation_id": _text(row.get("reservation_id"), 40),
+                "start_label": _text(row.get("start_label"), 40),
+                "end_label": _text(row.get("end_label"), 40),
+                "waiting": _text(row.get("waiting"), 40),
+                "blocked": bool(row.get("blocked")),
+            }
+        )
     return rows
 
 
@@ -462,7 +487,9 @@ def _as_text(value: Any) -> str:
 
 
 def _resolve_source(
-    context: dict[str, Any], history: list[dict[str, Any]], source: str,
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
+    source: str,
 ) -> tuple[str, str] | None:
     source = source.strip()
     if source == "summary":
@@ -504,7 +531,9 @@ def _resolve_source(
 
 
 def _normalize_citations(
-    context: dict[str, Any], history: list[dict[str, Any]], raw: list[Citation],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
+    raw: list[Citation],
 ) -> tuple[list[dict[str, str]], list[str]]:
     citations: list[dict[str, str]] = []
     dropped: list[str] = []
@@ -538,7 +567,9 @@ def _floor(context: dict[str, Any]) -> str:
 
 
 def _parse_judgment(
-    payload: dict[str, Any], context: dict[str, Any], history: list[dict[str, Any]],
+    payload: dict[str, Any],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
 ) -> dict[str, Any]:
     try:
         judgment = Judgment.model_validate(payload)
@@ -550,9 +581,7 @@ def _parse_judgment(
     severity: str = judgment.severity
     if SEVERITY_RANK[severity] < SEVERITY_RANK[floor]:
         severity = floor
-    uncertainties = [str(item)[:400] for item in judgment.uncertainties] + [
-        f"来源未定位：{item}" for item in dropped
-    ]
+    uncertainties = [str(item)[:400] for item in judgment.uncertainties] + [f"来源未定位：{item}" for item in dropped]
     if counts["pending"] or counts["overdue"] or counts["conflicts"]:
         note = (
             f"当前仍有 {counts['pending']} 笔缺件待核对、{counts['overdue']} 笔逾期、"
@@ -572,7 +601,9 @@ def _parse_judgment(
 
 
 def _parse_explanation(
-    payload: dict[str, Any], context: dict[str, Any], history: list[dict[str, Any]],
+    payload: dict[str, Any],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
 ) -> dict[str, Any]:
     try:
         explanation = Explanation.model_validate(payload)
@@ -610,7 +641,9 @@ def _append_block(body: str, text: str) -> str:
 
 
 def _parse_memo(
-    payload: dict[str, Any], context: dict[str, Any], history: list[dict[str, Any]],
+    payload: dict[str, Any],
+    context: dict[str, Any],
+    history: list[dict[str, Any]],
 ) -> dict[str, Any]:
     try:
         memo = Memo.model_validate(payload)
@@ -632,9 +665,7 @@ def _parse_memo(
             parts.append(f"{loan['loan_id']} {loan['asset_code']} {detail}")
         if counts["conflicts"]:
             parts.append(f"{counts['conflicts']} 组预约冲突待取消一条")
-        pending_notice = (
-            f"待处理：{'；'.join(parts)}。处理前不要把台单当作已清台。"
-        )
+        pending_notice = f"待处理：{'；'.join(parts)}。处理前不要把台单当作已清台。"
     elif counts["due_soon"]:
         pending_notice = f"待核实：{counts['due_soon']} 笔借出两小时内应还，交班前确认归还安排。"
     if pending_notice:
@@ -652,14 +683,21 @@ def _parse_memo(
 
 
 def run_review(
-    record: dict[str, Any], client: ModelClient, model_label: str = "",
+    record: dict[str, Any], client: ModelClient, model_label: str = "", tool_executor: Callable[..., Any] | None = None
 ) -> dict[str, Any]:
+    tool_call = tool_executor or execute_tool
+
     context = build_context(record)
-    first = execute_tool("desk_context", {}, context)
-    history: list[dict[str, Any]] = [{
-        "step": 1, "tool": "desk_context", "args": {},
-        "summary": first["quick_summary"], "result": first,
-    }]
+    first = tool_call("desk_context", {}, context)
+    history: list[dict[str, Any]] = [
+        {
+            "step": 1,
+            "tool": "desk_context",
+            "args": {},
+            "summary": first["quick_summary"],
+            "result": first,
+        }
+    ]
     stop_reason = "max_steps"
     for step_no in range(2, MAX_STEPS + 1):
         try:
@@ -672,10 +710,15 @@ def run_review(
             break
         if decision.action == "finish":
             stop_reason = "finished"
-            history.append({
-                "step": step_no, "tool": "finish", "args": {},
-                "summary": decision.reason or "模型判断资料已足够，结束规划", "result": {},
-            })
+            history.append(
+                {
+                    "step": step_no,
+                    "tool": "finish",
+                    "args": {},
+                    "summary": decision.reason or "模型判断资料已足够，结束规划",
+                    "result": {},
+                }
+            )
             break
         key_args = json.dumps(decision.args, ensure_ascii=False, sort_keys=True)
         if any(
@@ -684,30 +727,47 @@ def run_review(
             for item in history
         ):
             stop_reason = "duplicate_action"
-            history.append({
-                "step": step_no, "tool": decision.action, "args": decision.args,
-                "error": "重复调用同一工具和参数，已停止", "summary": "重复动作，已停止",
-            })
+            history.append(
+                {
+                    "step": step_no,
+                    "tool": decision.action,
+                    "args": decision.args,
+                    "error": "重复调用同一工具和参数，已停止",
+                    "summary": "重复动作，已停止",
+                }
+            )
             break
         try:
-            tool_result = execute_tool(decision.action, decision.args, context)
+            tool_result = tool_call(decision.action, decision.args, context)
         except ReviewError as exc:
             stop_reason = "tool_error"
-            history.append({
-                "step": step_no, "tool": decision.action, "args": decision.args,
-                "error": str(exc), "summary": f"工具失败：{exc}",
-            })
+            history.append(
+                {
+                    "step": step_no,
+                    "tool": decision.action,
+                    "args": decision.args,
+                    "error": str(exc),
+                    "summary": f"工具失败：{exc}",
+                }
+            )
             continue
-        history.append({
-            "step": step_no, "tool": decision.action, "args": decision.args,
-            "summary": str(tool_result.get("summary") or "工具返回结果"),
-            "result": tool_result,
-        })
+        history.append(
+            {
+                "step": step_no,
+                "tool": decision.action,
+                "args": decision.args,
+                "summary": str(tool_result.get("summary") or "工具返回结果"),
+                "result": tool_result,
+            }
+        )
     judgment = _parse_judgment(client.judge_trace(context, history), context, history)
     explanation = _parse_explanation(client.explain_trace(context, history, judgment), context, history)
     memo = _parse_memo(client.generate_memo(context, history, judgment, explanation), context, history)
     severity_label = {
-        "none": "无风险", "low": "低风险", "medium": "中风险", "high": "高风险",
+        "none": "无风险",
+        "low": "低风险",
+        "medium": "中风险",
+        "high": "高风险",
     }.get(judgment["severity"], judgment["severity"])
     return {
         "mode": "loan-review",
@@ -776,6 +836,15 @@ def review_markdown(review: dict[str, Any]) -> str:
 
 
 __all__ = [
-    "ALLOWED_TOOLS", "Citation", "Explanation", "Judgment", "Memo", "PlanDecision",
-    "ReviewError", "build_context", "execute_tool", "review_markdown", "run_review",
+    "ALLOWED_TOOLS",
+    "Citation",
+    "Explanation",
+    "Judgment",
+    "Memo",
+    "PlanDecision",
+    "ReviewError",
+    "build_context",
+    "execute_tool",
+    "review_markdown",
+    "run_review",
 ]

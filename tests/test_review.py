@@ -13,6 +13,11 @@ from loan_desk.iface import web
 from loan_desk.iface.settings_store import SettingsStore
 
 
+def _fp() -> str:
+    from loan_desk.iface import web
+    return web.review_task.config_fingerprint(web.settings_store.ai_config() or {})
+
+
 class ReviewModel:
     """模拟决策器：每一步读取上一步真实工具结果，而不是固定脚本。"""
 
@@ -148,13 +153,13 @@ def test_review_page_memo_save_and_stale_revision_keeps_edit(tmp_path, monkeypat
         f"/app/desks/{record_id}/review",
         data={
             "base_revision": "1",
-            "confirm_send": "yes",
+            "confirm_send": "yes", "config_fingerprint": _fp(),
         },
         follow_redirects=False,
     )
     assert started.status_code == 303
     location = started.headers["location"]
-    match = re.search(r"/app/reviews/([0-9a-f]+)", location)
+    match = re.search(r"/app/reviews/([^/]+)", location)
     assert match
     page = client.get(location)
     assert page.status_code == 200
