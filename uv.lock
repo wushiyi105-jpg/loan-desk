@@ -878,7 +878,7 @@ wheels = [
 
 [[package]]
 name = "loan-desk"
-version = "0.1.8"
+version = "0.1.9"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
