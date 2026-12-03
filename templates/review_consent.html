@@ -8,6 +8,7 @@
       <span class="eyebrow">AI 复核 · 发送范围确认</span>
       <h1>复核前确认</h1>
       <p class="deck">这次复核只读取今天的设备状态、借出单和领域层校验，不会改台单、借出、归还或关闭缺件。先看清会发送什么，再开始。</p>
+    <p class="muted">本次请求目的地：<code>{{ ai.base_url or '未配置' }}</code> · 模型：<code>{{ ai.model or '未配置' }}</code>。只有勾选并提交后才会发出请求。</p>
       <div class="review-facts">
         <span>{{ rec.result.title }}</span>
         <span>revision {{ revision }}</span>
