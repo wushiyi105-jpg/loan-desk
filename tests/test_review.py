@@ -1,4 +1,5 @@
 """AI 借还复核：工具反馈规划、判断下限、解释事实、备忘录 409 与确认门槛。"""
+
 from __future__ import annotations
 
 import re
@@ -47,13 +48,15 @@ class ReviewModel:
     def judge_trace(self, context, history):
         if self.clean:
             return {
-                "severity": "none", "categories": ["已清台"],
+                "severity": "none",
+                "categories": ["已清台"],
                 "rationale": "没有未归还借出、缺件、冲突或待交接。",
                 "citations": [{"source": "summary", "label": "摘要", "value": ""}],
                 "uncertainties": [],
             }
         return {
-            "severity": "none", "categories": ["缺件待核对", "逾期"],
+            "severity": "none",
+            "categories": ["缺件待核对", "逾期"],
             "rationale": "有缺件待核对和逾期，先处理再交班。",
             "citations": [
                 {"source": "metric:待核对", "label": "待核对", "value": ""},
@@ -141,9 +144,14 @@ def test_review_page_memo_save_and_stale_revision_keeps_edit(tmp_path, monkeypat
     monkeypatch.setattr(web, "build_model_client", lambda config: ReviewModel())
     client = TestClient(web.app)
     record_id = _open_sample(client)
-    started = client.post(f"/app/desks/{record_id}/review", data={
-        "base_revision": "1", "confirm_send": "yes",
-    }, follow_redirects=False)
+    started = client.post(
+        f"/app/desks/{record_id}/review",
+        data={
+            "base_revision": "1",
+            "confirm_send": "yes",
+        },
+        follow_redirects=False,
+    )
     assert started.status_code == 303
     location = started.headers["location"]
     match = re.search(r"/app/reviews/([0-9a-f]+)", location)
@@ -151,26 +159,104 @@ def test_review_page_memo_save_and_stale_revision_keeps_edit(tmp_path, monkeypat
     page = client.get(location)
     assert page.status_code == 200
     assert "交接班备忘录" in page.text and "待处理" in page.text
-    saved = client.post(f"/app/reviews/{match.group(1)}/memo", data={
-        "expected_revision": "1",
-        "memo_title": "晚班交接",
-        "memo_body": "先核对 LN-002 的 USB 线。",
-    }, follow_redirects=False)
+    saved = client.post(
+        f"/app/reviews/{match.group(1)}/memo",
+        data={
+            "expected_revision": "1",
+            "memo_title": "晚班交接",
+            "memo_body": "先核对 LN-002 的 USB 线。",
+        },
+        follow_redirects=False,
+    )
     assert saved.status_code == 303
     assert saved.headers["location"].endswith("?saved=1")
     stale_body = "这是旧页面里不能丢的编辑"
-    conflict = client.post(f"/app/reviews/{match.group(1)}/memo", data={
-        "expected_revision": "1",
-        "memo_title": "晚班交接（旧页）",
-        "memo_body": stale_body,
-    })
+    conflict = client.post(
+        f"/app/reviews/{match.group(1)}/memo",
+        data={
+            "expected_revision": "1",
+            "memo_title": "晚班交接（旧页）",
+            "memo_body": stale_body,
+        },
+    )
     assert conflict.status_code == 409
     assert stale_body in conflict.text
     assert "页面已更新（2）" in conflict.text
     assert 'name="expected_revision" value="2"' in conflict.text
-    follow_up = client.post(f"/app/reviews/{match.group(1)}/memo", data={
-        "expected_revision": "2",
-        "memo_title": "晚班交接（已恢复）",
-        "memo_body": stale_body,
-    }, follow_redirects=False)
+    follow_up = client.post(
+        f"/app/reviews/{match.group(1)}/memo",
+        data={
+            "expected_revision": "2",
+            "memo_title": "晚班交接（已恢复）",
+            "memo_body": stale_body,
+        },
+        follow_redirects=False,
+    )
     assert follow_up.status_code == 303
+
+
+class FeedbackModel(ReviewModel):
+    """同一条借还台记录里按上一步工具的真实返回值改选动作，不用 clean 开关。"""
+
+    def __init__(self) -> None:
+        super().__init__(clean=False)
+
+    def plan_trace(self, context, history):
+        self.calls.append(history[-1]["tool"])
+        last = history[-1]
+        if last["tool"] == "desk_context":
+            return {"action": "attention_loans", "args": {}, "reason": "先读需要跟进的借出"}
+        if last["tool"] == "attention_loans":
+            if last.get("error"):
+                return {"action": "finish", "args": {}, "reason": "跟进清单读取失败，停止并请人工确认"}
+            loan_id = last.get("result", {}).get("primary_loan_id")
+            if loan_id:
+                return {"action": "loan_context", "args": {"loan_id": loan_id}, "reason": "读到第一笔跟进借出"}
+            return {"action": "handover_basis", "args": {}, "reason": "工具返回没有跟进借出，改看交接规则"}
+        if last["tool"] == "loan_context":
+            return {"action": "handover_basis", "args": {}, "reason": "核对处置依据"}
+        return {"action": "finish", "args": {}, "reason": "资料足够"}
+
+
+def test_same_planner_branches_on_controlled_tool_result(monkeypatch):
+    import loan_desk.app.review as review_mod
+
+    record = _record()
+    real = review_mod.execute_tool
+    mode = {"value": "dirty"}
+
+    def controlled(name, args, context):
+        if name == "attention_loans":
+            if mode["value"] == "error":
+                raise review_mod.ReviewError("跟进清单暂时不可读")
+            if mode["value"] == "clean":
+                return {
+                    "loans": [],
+                    "conflicts": [],
+                    "count": 0,
+                    "conflict_count": 0,
+                    "primary_loan_id": "",
+                    "primary_conflict_asset_id": "",
+                    "summary": "没有逾期或待核对借出。",
+                    "limits": "",
+                }
+        return real(name, args, context)
+
+    monkeypatch.setattr(review_mod, "execute_tool", controlled)
+    model = FeedbackModel()
+
+    dirty = run_review(record, model, "fake-model")
+    assert dirty["tool_trace"][1]["tool"] == "attention_loans"
+    assert dirty["tool_trace"][2]["tool"] == "loan_context"
+    assert dirty["tool_trace"][2]["args"]["loan_id"] == dirty["tool_trace"][1]["result"]["primary_loan_id"]
+
+    mode["value"] = "clean"
+    clean = run_review(record, model, "fake-model")
+    assert clean["tool_trace"][1]["result"]["primary_loan_id"] == ""
+    assert clean["tool_trace"][2]["tool"] == "handover_basis"
+
+    mode["value"] = "error"
+    failed = run_review(record, model, "fake-model")
+    assert "不可读" in failed["tool_trace"][1]["error"]
+    assert failed["tool_trace"][2]["tool"] == "finish"
+    assert "读取失败" in failed["tool_trace"][2]["summary"]
