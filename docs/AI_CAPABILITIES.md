@@ -1,6 +1,6 @@
-# Loan Desk AI 能力 · v0.1.10
+# Loan Desk AI 能力 · v0.1.11
 
-## 任务生命周期（v0.1.10）
+## 任务生命周期（v0.1.11）
 
 - 复核任务复用 `records` 表（kind=`desk-task`），每次模型或工具调用成功就写检查点；进程退出、超时或请求中断后，从第一个未完成调用继续，已完成步骤不重复执行。
 - 状态：`running` → `paused` / `cancelled` / `config_changed` / `done`。取消后不再发起模型调用。
